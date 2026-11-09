@@ -95,8 +95,22 @@ function heart(x, y, full) {
 
 // ---------- Entrada ----------
 const keys = {}, hits = {}; let clicked = false;
-addEventListener('keydown', e => { keys[e.code] = true; hits[e.code] = true; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); audioInit(); });
-addEventListener('keyup', e => { keys[e.code] = false; });
+// en la tele (navegador Android) el joystick llega como teclas raras: las traducimos
+const TV_KEYS = { 19: 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 23: 'Enter', 66: 'Enter',
+  96: 'KeyZ', 99: 'KeyZ', 97: 'KeyX', 100: 'KeyX', 108: 'Enter', 109: 'KeyP', 102: 'KeyX', 103: 'KeyZ' };
+const TV_NAMES = { GamepadA: 'KeyZ', GamepadB: 'KeyX', GamepadX: 'KeyX', GamepadY: 'KeyZ', GamepadStart: 'Enter', GamepadSelect: 'KeyP',
+  DPadUp: 'ArrowUp', DPadDown: 'ArrowDown', DPadLeft: 'ArrowLeft', DPadRight: 'ArrowRight' };
+let ultimaTecla = '';
+function codigoDe(e) {
+  if (TV_NAMES[e.key]) return TV_NAMES[e.key];
+  if (e.code && e.code !== 'Unidentified') return e.code;
+  if (TV_KEYS[e.keyCode]) return TV_KEYS[e.keyCode];
+  if (e.keyCode >= 37 && e.keyCode <= 40) return ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'][e.keyCode - 37];
+  if (e.keyCode === 13) return 'Enter';
+  return 'KeyZ'; // cualquier otro botón del joystick: saltar
+}
+addEventListener('keydown', e => { const c = codigoDe(e); ultimaTecla = (e.key || '?') + ' ' + (e.code || '-') + ' ' + e.keyCode; keys[c] = true; hits[c] = true; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter','KeyZ','KeyX'].includes(c)) e.preventDefault(); audioInit(); });
+addEventListener('keyup', e => { keys[codigoDe(e)] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 addEventListener('pointerdown', () => { clicked = true; audioInit(); });
 const KEYMAP = { up: ['ArrowUp','KeyW'], down: ['ArrowDown','KeyS'], left: ['ArrowLeft','KeyA'], right: ['ArrowRight','KeyD'],

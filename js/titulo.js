@@ -79,6 +79,7 @@
       if (st === 'inicio') {
         if (Math.floor(T * 2) % 2 === 0) drawTextCenter('Apretá cualquier botón', 128, 160, '#ffffff', 1, '#1f3c88');
         drawText(padOn ? 'Joystick: sí' : 'Joystick: no', 216, 4, padOn ? '#9dffa0' : '#ffd0d0', 1, '#000');
+        if (ultimaTecla) drawText('Botón: ' + ultimaTecla.slice(0, 28), 4, 170, '#ffffff', 1, '#000');
       } else if (st === 'saludo') {
         const full = wrapLines(SALUDO, 23), lines = wrapLines(SALUDO.slice(0, typed), 23);
         while (lines.length < full.length) lines.push('');
