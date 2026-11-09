@@ -1,0 +1,9 @@
+Voz de Cata para la pantalla principal
+
+Guardá la grabación en esta carpeta con el nombre:
+  bienvenida.mp3
+
+Texto: "¡Hola! Soy la Marinera Cata y quiero darles la bienvenida a mis aventuras."
+
+Si el archivo está, el juego reproduce la voz y baja la música mientras habla.
+Si no está, el saludo se lee en el globito con el sonidito de letras.
