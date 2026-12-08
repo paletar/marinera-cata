@@ -54,11 +54,13 @@ const NOTAS = { g: { n: 'gaviota', i: 0, f: 'G5', c: '#ffd23f' }, b: { n: 'balle
                 d: { n: 'delfín', i: 2, f: 'E5', c: '#a86ee6' }, c: { n: 'cangrejo', i: 3, f: 'C5', c: '#e8463a' } };
 const DIR_NOTA = { up: 'g', down: 'b', left: 'd', right: 'c' };
 const MELODIAS = { gaviotas: { n: 'Gaviotas', s: ['g', 'g', 'c'] }, luz: { n: 'Luz', s: ['d', 'g', 'b'] }, derretir: { n: 'Derretir', s: ['c', 'b', 'c'] } };
-function tocarNota(k, t0) {
-  if (!AC) return; t0 = t0 || now();
+function tocarNota(k, t0) {   // nota fuerte y clara (se tiene que oír en la tele)
+  audioInit(); if (!AC) return; t0 = t0 || now() + 0.03;
   const f = NOTE(NOTAS[k].f);
-  tone(f, t0, 0.35, 'triangle', 0.16); tone(f * 2, t0, 0.2, 'sine', 0.05);
+  tone(f, t0, 0.42, 'square', 0.09); tone(f, t0, 0.42, 'triangle', 0.22); tone(f * 2, t0, 0.25, 'sine', 0.07);
 }
+function bajarMusica() { if (musicGain) musicGain.gain.value = 0.08; }
+function subirMusica() { if (musicGain) musicGain.gain.value = 0.5; }
 function dibujarNota(k, x, y, k2 = 1) { if (IMG.notas) ctx.drawImage(IMG.notas, NOTAS[k].i * 12, 0, 12, 12, x, y, 12 * k2, 12 * k2); }
 
 // ---------- Ropa de Cata (recolor en el momento) ----------
@@ -229,10 +231,11 @@ function SUBE(id, dy, vel = 40) {
   } };
 }
 function MUESTRA(notas, x, y, paso = 0.7) {   // alguien muestra una melodía
-  return { t: 0, i: -1, update(dt) {
+  return { t: 0, i: -1, init() { bajarMusica(); }, update(dt) {
     this.t += dt; const i = Math.floor(this.t / paso);
     if (i !== this.i && i < notas.length) { this.i = i; tocarNota(notas[i]); }
-    return this.t >= notas.length * paso + 0.6;
+    if (this.t >= notas.length * paso + 0.6) { subirMusica(); return true; }
+    return false;
   }, draw() {
     for (let k = 0; k <= Math.min(this.i, notas.length - 1); k++) {
       const nx = x - notas.length * 13 + k * 26, ny = y - (k === this.i ? Math.sin(this.t * 10) * 2 : 0);
@@ -349,9 +352,9 @@ let car = null;
 function abrirCaracola() {
   if (!F('caracola')) { correr(decir('Todavía no tengo nada para tocar.')); return; }
   car = { notas: [], t: 0, fin: 0 }; modo = 'caracola';
-  if (musicGain) musicGain.gain.value = 0.15;
+  bajarMusica();
 }
-function cerrarCaracola() { modo = 'juego'; car = null; if (musicGain) musicGain.gain.value = 0.5; }
+function cerrarCaracola() { modo = 'juego'; car = null; subirMusica(); }
 function melodiaDe(notas) {
   for (const k in MELODIAS) if (MELODIAS[k].s.join('') === notas.join('')) return k;
   return null;
@@ -362,7 +365,10 @@ function updateCaracola(dt) {
   if (inp.p.b || inp.p.y) { cerrarCaracola(); return; }
   for (const d of ['up', 'down', 'left', 'right']) if (inp.p[d]) {
     const k = DIR_NOTA[d]; car.notas.push(k); car.ult = k; car.tn = 0.3; tocarNota(k);
-    if (car.notas.length === 3) car.fin = 0.7;
+    if (car.notas.length === 3) {
+      car.fin = 0.7;
+      if (melodiaDe(car.notas)) { car.fin = 1.6; car.notas.forEach((n, i) => tocarNota(n, now() + 0.55 + i * 0.28)); }   // melodía completa: se repite entera
+    }
     break;
   }
   if (car.tn) car.tn = Math.max(0, car.tn - dt);
