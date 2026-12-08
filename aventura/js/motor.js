@@ -331,9 +331,11 @@ function frame(t) {
     fade += dt * 4;
     if (fade >= 1) { const f = fadeTo; fadeTo = null; goNow(f.name, f.arg); }
   } else if (fade > 0) fade = Math.max(0, fade - dt * 4);
-  if (scene && !fadeTo) scene.update(dt);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (scene) scene.draw();
+  try {   // si algo falla, el juego sigue andando en vez de quedar tildado
+    if (scene && !fadeTo) scene.update(dt);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (scene) scene.draw();
+  } catch (e) { console.error(e); }
   if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; ctx.fillRect(0, 0, W, H); }
   requestAnimationFrame(frame);
 }

@@ -78,7 +78,8 @@ function recolorear(img, reglas, fw = 0) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const x2 = c.getContext('2d'); x2.drawImage(img, 0, 0);
   if (!reglas.length) return c;
-  const d = x2.getImageData(0, 0, c.width, c.height), p = d.data;
+  let d; try { d = x2.getImageData(0, 0, c.width, c.height); } catch (e) { return c; }   // si el navegador no deja, queda con los colores de siempre
+  const p = d.data;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
     const o = (y * c.width + x) * 4; if (!p[o + 3]) continue;
     const [h, s, v] = rgb2hsv(p[o], p[o + 1], p[o + 2]);
