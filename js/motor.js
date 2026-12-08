@@ -284,6 +284,7 @@ const SONGS = {
 };
 let song = null, nextBar = 0, barIdx = 0;
 function playSong(name) {
+  window.tempoMul = 1;
   audioInit();
   if (!AC) return;
   if (song === SONGS[name]) return;
@@ -293,7 +294,7 @@ function stopSong() { song = null; }
 function scheduleMusic() {
   if (!AC || !song) return;
   while (nextBar < AC.currentTime + 0.5) {
-    const t0 = nextBar, E = song.e;
+    const t0 = nextBar, E = song.e / (window.tempoMul || 1);
     let t = t0;
     for (const tok of song.mel[barIdx].split(' ')) {
       const [n, l] = tok.split(':'); const d = (+l) * E;

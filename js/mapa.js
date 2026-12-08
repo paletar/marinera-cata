@@ -83,8 +83,11 @@
           drawText(i === 4 ? r : `${sel + 1}-${i + 1} ${r}`, 50, y, i === runSel ? '#ffd23f' : (ok ? '#ffffff' : '#8890a8'));
           if (!ok) ctx.drawImage(IMG.candado, 274, y);
           else if (!jug) drawText('pronto', 236, y + 1, '#9dd0ff');
+          else if (SAVE.estrellas && SAVE.estrellas[id]) ctx.drawImage(IMG.estrellita, 0, 0, 12, 12, 273, y - 2, 12, 12);
           else if (SAVE.hechos[id]) drawText('*', 276, y, '#ffd23f');
         });
+        { const rid = runId(runSel), rec = SAVE.records && SAVE.records[rid];
+          if (rec) drawTextCenter('Récord: ' + Math.floor(rec / 60) + ':' + String(Math.floor(rec % 60)).padStart(2, '0') + ((SAVE.estrellas || {})[rid] ? '  con estrella' : ''), 160, 126, '#9dffa0'); }
         drawTextCenter('A: jugar   B: volver', 160, 136, '#ffffff');
       }
     }

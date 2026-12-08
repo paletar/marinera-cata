@@ -1814,8 +1814,11 @@
   //  ESTADO
   // ------------------------------------------------------------------
   let L = null, P = null, camX = 0, st = 'jugar', stT = 0, pista = null, pistaT = 0, pausaSel = 0, cuenta = 0, pelotas = 0, especiales = 0, msg = null, msgT = 0;
-  let respawn = null, B = null;
+  let respawn = null, B = null, intentos = 3;
   const D = () => DIF[SAVE.dif];
+  // modo difícil: reloj por nivel (no en jefes ni en niveles que suben solos)
+  const tiempoDe = L => Math.max(150, Math.min(360, Math.round((40 + L.w * 0.8 + Math.max(0, L.rows - 12) * 2.2) / 10) * 10));
+  const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
   function nuevaCata(x, y, grande) {
     const h = grande ? 30 : 22;
@@ -1877,6 +1880,7 @@
   }
   function lastimar(srcX) {
     if (P.inv > 0 || P.muerta > 0 || st !== 'jugar') return;
+    L.tocado = true;
     if (P.esc) P.esc = null;
     if (P.trepa) P.trepa = null;
     if (P.monta && L.tilo) { bajarDeTilo(srcX); P.inv = D().inv; SFX.pierdeGorro(); mensaje('¡Tilo se asustó! Alcanzalo'); return; }
@@ -1888,6 +1892,25 @@
       P.vidas--; SFX.dolor(); P.inv = D().inv; P.knock = 0.25; P.vx = (P.x + 5 < srcX ? -110 : 110); P.vy = -200;
       if (P.vidas <= 0) { P.muerta = 1.2; mensaje('¡Otra vez! Vos podés'); }
     }
+  }
+  function perderVida() {
+    L.tocado = true;
+    if (SAVE.dif >= 2) {
+      intentos--;
+      if (intentos <= 0) { st = 'gameover'; stT = 0; stopSong(); window.tempoMul = 1; const t = now(); [523, 392, 330, 262].forEach((f, i) => tone(f, t + i * 0.22, 0.25, 'square', 0.07)); return; }
+      L.reloj = 0;
+    }
+    revivir();
+    if (SAVE.dif >= 2) mensaje(intentos === 1 ? '¡Última vida!' : 'Te quedan ' + intentos + ' vidas');
+  }
+  function registrarFin() {
+    if (L.registrado) return; L.registrado = true;
+    SAVE.estrellas = SAVE.estrellas || {}; SAVE.records = SAVE.records || {};
+    L.estrella = !L.tocado; if (L.estrella) SAVE.estrellas[L.id] = true;
+    const tt = Math.round(L.cron * 10) / 10, ant = SAVE.records[L.id];
+    L.nuevoRecord = !ant || tt < ant; if (L.nuevoRecord) SAVE.records[L.id] = tt;
+    L.tiempoFin = tt; window.tempoMul = 1;
+    guardar();
   }
   function revivir() {
     const r = respawn;
@@ -1929,7 +1952,7 @@
   }
   const pies = () => tile(Math.floor((P.x + P.w / 2) / TS), Math.floor((P.y + P.h + 1) / TS));
   function actualizarCata(dt) {
-    if (P.muerta > 0) { P.muerta -= dt; if (P.muerta <= 0) revivir(); return; }
+    if (P.muerta > 0) { P.muerta -= dt; if (P.muerta <= 0) perderVida(); return; }
     P.inv = Math.max(0, P.inv - dt); P.cool = Math.max(0, P.cool - dt); P.tiroT = Math.max(0, (P.tiroT || 0) - dt);
     if (L.frascos && gomera(dt)) { P.vx = 0; return; }
     // pegoteada en el lago de chocolate: vuelve a la orilla
@@ -2794,7 +2817,7 @@
   // ------------------------------------------------------------------
   //  JEFE DEL MUNDO 5: Inflón (como Bubble Bobble)
   // ------------------------------------------------------------------
-  function nuevoInflon() { const b = { inflon: true, x: 160 - 24, y: 30, w: 48, h: 40, rondas: 0, necesita: [3, 4, 5][SAVE.dif], est: 'calma', t: 3, pausa: 2, globos: [], ataque: [10, 7, 5][SAVE.dif] }; P.guante = true; return b; }
+  function nuevoInflon() { const b = { inflon: true, x: 160 - 24, y: 30, w: 48, h: 40, rondas: 0, necesita: [3, 4, 6][SAVE.dif], est: 'calma', t: 3, pausa: 2, globos: [], ataque: [10, 7, 5][SAVE.dif] }; P.guante = true; return b; }
   function soltarGlobos() {
     const n = 3 + (SAVE.dif > 1 ? 1 : 0);
     for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.9; const v = [55, 70, 85][SAVE.dif];
@@ -2854,7 +2877,7 @@
     }
   }
   function nuevoJefe() {
-    return { x: 13 * TS, y: PISO - 40, w: 34, h: 40, vx: 0, vy: 0, est: 'espera', t: 2.2, inv: 0, golpes: 0, necesita: [3, 4, 5][SAVE.dif], face: -1, suelo: true };
+    return { x: 13 * TS, y: PISO - 40, w: 34, h: 40, vx: 0, vy: 0, est: 'espera', t: 2.2, inv: 0, golpes: 0, necesita: [3, 4, 6][SAVE.dif], face: -1, suelo: true };
   }
   function actualizarJefe(dt) {
     if (!B) return;
@@ -3231,7 +3254,7 @@
       if (B.est === 'vencido') for (let i = 0; i < 4; i++) { const a = T * 3 + i * 1.6; ctx.drawImage(IMG[['nota_r', 'nota_a', 'nota_y', 'nota_r'][i]], Math.round(B.x + 10 + Math.cos(a) * 26 - camX), Math.round(B.y + 10 + Math.sin(a) * 10 + OY)); }
     }
   }
-  function nuevoDesafino() { return { desafino: true, x: 9.5 * TS - 16 + 8, y: 8, w: 32, h: 40, rondas: 0, necesita: [5, 6, 7][SAVE.dif], est: 'dirige', t: 0, batuta: 0 }; }
+  function nuevoDesafino() { return { desafino: true, x: 9.5 * TS - 16 + 8, y: 8, w: 32, h: 40, rondas: 0, necesita: [5, 6, 8][SAVE.dif], est: 'dirige', t: 0, batuta: 0 }; }
   function actualizarDesafino(dt) {
     B.batuta = Math.max(0, B.batuta - dt);
     if (B.est === 'vencido') { B.t += dt; if (B.t > 4 && st === 'jugar') { st = 'jefeFin'; SAVE.hechos[L.id] = true; guardar(); go('historieta', 'fin-jefe-7'); } }
@@ -3715,6 +3738,10 @@
   }
   function dibujarHUD() {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, 14);
+    if (SAVE.dif >= 2) {
+      drawText('VIDAS ' + intentos, 4, H - 12, intentos === 1 ? '#ff7a6a' : '#ffffff', 1, '#28180f');
+      if (L.limite) { const q = Math.max(0, Math.ceil(L.limite - L.reloj)); if (q >= 30 || Math.floor(T * 4) % 2) drawText('TIEMPO ' + q, 70, H - 12, q < 30 ? '#ff7a6a' : '#ffd23f', 1, '#28180f'); }
+    }
     for (let i = 0; i < 3; i++) heart(4 + i * 9, 4, i < P.vidas);
     const hi = IMG[tema().hud]; ctx.drawImage(hi, 36, 1 + Math.max(0, Math.floor((12 - hi.height) / 2)));
     drawText('x' + cuenta, 50, 4, '#ffffff');
@@ -3758,11 +3785,21 @@
       if (L.def.montada && L.tilo) montar(L.tilo);
       if (B && !B.desafino && !B.nubarron) { mensaje(B.inflon ? 'B: burbujas. ¡Atrapá los globitos!' : B.roco ? '¡Escapá de Roco!' : B.mono ? '¡Rompé los 4 frascos!' : '¡Caele encima ' + B.necesita + ' veces!'); msgT = 3.5; }
       camX = 0; st = 'jugar'; stT = 0; cuenta = 0; pelotas = 0; especiales = 0; pista = null; pistaT = 0; msg = null; msgT = 0;
+      intentos = 3; L.cron = 0; L.reloj = 0; L.tocado = false; L.registrado = false;
+      L.limite = (SAVE.dif >= 2 && !L.def.jefe && !L.def.sube) ? (L.def.tiempo || tiempoDe(L)) : 0;
       playSong(tema().musica);
     },
     update(dt) {
       if (st === 'jugar') {
         if (inp.p.start) { st = 'pausa'; pausaSel = 0; SFX.ok(); return; }
+        L.cron += dt;
+        if (L.limite && P.muerta <= 0) {
+          const antes = L.limite - L.reloj; L.reloj += dt; const q = L.limite - L.reloj;
+          window.tempoMul = q < 30 ? 1.35 : 1;
+          if (q < 30 && antes >= 30) mensaje('¡Apurate! Queda poco tiempo');
+          if (q < 10 && Math.floor(q) !== Math.floor(antes) && q > 0) tone(1400, now(), 0.06, 'square', 0.06);
+          if (q <= 0) { P.muerta = 1.4; SFX.caer(); mensaje('¡Se acabó el tiempo!'); window.tempoMul = 1; }
+        }
         moverPlats(dt);
         actualizarCata(dt);
         actualizarCosas(dt);
@@ -3791,11 +3828,16 @@
         if (inp.p.up || inp.p.down) { pausaSel = 1 - pausaSel; SFX.move(); }
         if (inp.p.start || inp.p.b) { st = 'jugar'; SFX.back(); }
         else if (inp.p.a) { if (pausaSel === 0) { st = 'jugar'; SFX.ok(); } else { SFX.back(); go('mapa'); } }
+      } else if (st === 'gameover') {
+        stT += dt;
+        if (stT > 1.2 && (inp.p.a || inp.p.start)) { SFX.ok(); go('nivel', L.id); return; }
+        if (stT > 1.2 && inp.p.b) { SFX.back(); go('mapa'); return; }
       } else if (st === 'completo') {
         if (!L.sumado) { L.sumado = true; L.figAntes = Math.floor((SAVE.junto || 0) / ALBUM_COSTO); SAVE.junto = (SAVE.junto || 0) + cuenta; L.figDespues = Math.floor(SAVE.junto / ALBUM_COSTO); guardar(); if (L.figDespues > L.figAntes) setTimeout(() => SFX.gorro(), 600); }
         stT += dt;
         if ((inp.p.a || inp.p.start) && stT > 1) { SFX.ok(); go('historieta', 'fin-' + L.id); }
       }
+      if ((st === 'meta' || st === 'completo' || st === 'jefeFin') && L && !L.registrado) registrarFin();
     },
     draw() {
       OY = OY0 - Math.round(camY);
@@ -3814,19 +3856,30 @@
           drawText(o, 112, 86 + i * 14, i === pausaSel ? '#ffd23f' : '#ffffff');
         });
       }
+      if (st === 'gameover') {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
+        panel(60, 50, 200, 78);
+        drawTextCenter('FIN DEL JUEGO', 160, 60, '#ff7a6a');
+        drawTextCenter('Se terminaron las 3 vidas', 160, 78, '#ffffff');
+        drawTextCenter('Volvés al principio del nivel', 160, 90, '#ffffff');
+        if (stT > 1.2 && Math.floor(T * 3) % 2 === 0) drawTextCenter('A: otra vez   B: mapa', 160, 110, '#9dffa0');
+      }
       if (st === 'completo') {
         ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H);
-        panel(60, 40, 200, 96);
-        drawTextCenter('¡NIVEL COMPLETADO!', 160, 50, '#ffd23f');
+        panel(60, 30, 200, 124);
+        drawTextCenter('¡NIVEL COMPLETADO!', 160, 38, '#ffd23f');
         const hi = IMG[tema().hud];
-        ctx.drawImage(hi, 104, 70); drawText(tema().cosa + ': ' + cuenta, 122, 72, '#ffffff');
-        if (L.especiales.length) { const ie = IMG[tema().esp[0]]; ctx.drawImage(ie, 116 - ie.width, 86); drawText(tema().esp[2] + ': ' + especiales + '/' + L.especiales.length, 122, 90, '#ffd23f'); }
-        else { ctx.drawImage(IMG.pelota, 103, 88); drawText('Pelotas: ' + pelotas, 122, 90, '#ffffff'); }
-        if (L.sumado) { if (L.figDespues > L.figAntes && Math.floor(T * 4) % 2) drawTextCenter('¡Nueva figurita en el álbum!', 160, 104, '#9dffa0'); else if (L.figDespues <= L.figAntes) drawTextCenter('Faltan ' + (ALBUM_COSTO - (SAVE.junto % ALBUM_COSTO)) + ' para otra figurita', 160, 104, '#c8d8ff'); }
-        if (stT > 1 && Math.floor(T * 3) % 2 === 0) drawTextCenter('A: seguir', 160, 118, '#9dffa0');
+        ctx.drawImage(hi, 104, 56); drawText(tema().cosa + ': ' + cuenta, 122, 58, '#ffffff');
+        if (L.especiales.length) { const ie = IMG[tema().esp[0]]; ctx.drawImage(ie, 116 - ie.width, 72); drawText(tema().esp[2] + ': ' + especiales + '/' + L.especiales.length, 122, 76, '#ffd23f'); }
+        else { ctx.drawImage(IMG.pelota, 103, 74); drawText('Pelotas: ' + pelotas, 122, 76, '#ffffff'); }
+        if (L.tiempoFin != null) drawTextCenter('Tiempo ' + fmtT(L.tiempoFin) + (L.nuevoRecord && Math.floor(T * 3) % 2 ? '  ¡RÉCORD!' : L.nuevoRecord ? '' : '  (récord ' + fmtT(SAVE.records[L.id]) + ')'), 160, 92, L.nuevoRecord ? '#9dffa0' : '#ffffff');
+        if (L.estrella) { ctx.drawImage(IMG.estrellita, 0, 0, 12, 12, 88, 104, 12, 12); drawText('¡Sin que te toquen!', 104, 106, '#ffd23f'); }
+        else drawTextCenter('Estrella: terminalo sin que te toquen', 160, 106, '#8890a8');
+        if (L.sumado) { if (L.figDespues > L.figAntes && Math.floor(T * 4) % 2) drawTextCenter('¡Nueva figurita en el álbum!', 160, 120, '#9dffa0'); else if (L.figDespues <= L.figAntes) drawTextCenter('Faltan ' + (ALBUM_COSTO - (SAVE.junto % ALBUM_COSTO)) + ' para otra figurita', 160, 120, '#c8d8ff'); }
+        if (stT > 1 && Math.floor(T * 3) % 2 === 0) drawTextCenter('A: seguir', 160, 138, '#9dffa0');
       }
     }
   };
-  window.__nivel = { get P() { return P; }, get L() { return L; }, get st() { return st; }, get B() { return B; } };
+  window.__nivel = { get P() { return P; }, get L() { return L; }, get st() { return st; }, get B() { return B; }, get intentos() { return intentos; } };
   window.__jefeHit = () => { if (B) { P.x = B.x + 12; P.y = B.y - 24; P.vy = 120; P.prevBottom = P.y + P.h; } };
 })();

@@ -1,15 +1,17 @@
 'use strict';
 /* =====================================================================
    JEFE DEL MUNDO 2: GLACIAR — penales en primera persona.
-   Tres molinos son los arcos. Glaciar se inclina hacia el lado que va
-   a atajar: hay que mirarlo bien y patear al otro molino.
+   Tres molinos son los arcos. Como piedra, papel o tijera: Glaciar elige
+   en secreto dónde tirarse y Cata dónde patear. Si coinciden, ataja.
+   3 tiros, hay que meter 2. Si no, ¡revancha!
+   En difícil Glaciar tiene una maña: si pateás dos veces al mismo lado,
+   la tercera la tapa.
    ===================================================================== */
 (() => {
   const MOL = [64, 160, 256];            // x de cada molino (izquierda, centro, derecha)
   const HOR = 96;                        // línea del horizonte
-  let st, t, goles, tiros, necesita, apunta, lado, distraido, pelota, gl, msg, msgT, fin, fondo = null;
-  const DIF = [{ piensa: 1.6, cambia: 4.5, distr: 0.3 }, { piensa: 1.1, cambia: 3.4, distr: 0.12 }, { piensa: 0.8, cambia: 2.6, distr: 0 }];
-  const D = () => DIF[SAVE.dif];
+  let st, t, goles, tiros, necesita, apunta, lado, distraido, pelota, gl, msg, msgT, fin, fondo = null, res = [], pateo = [];
+  const TIROS = 3, NEC = 2;
 
   function hacerFondo() {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d');
@@ -48,19 +50,23 @@
     ctx.fillStyle = '#ffd23f'; ctx.fillRect(hx - 2, hy - 2, 4, 4);
   }
   function nuevoTurno() {
-    st = 'piensa'; t = 0;
-    distraido = Math.random() < D().distr;
-    lado = Math.floor(Math.random() * 3) - 1;
-    gl.objX = distraido ? 0 : lado * 40;
+    st = 'piensa'; t = 0; distraido = false; lado = 0; gl.objX = 0; gl.salto = 0;
   }
+  // Glaciar decide recién cuando Cata patea (no hay forma de espiarlo)
+  function eligeGlaciar() {
+    const n = pateo.length;
+    if (SAVE.dif >= 2 && n >= 2 && pateo[n - 1] === pateo[n - 2]) return pateo[n - 1];   // la maña
+    return Math.floor(Math.random() * 3) - 1;
+  }
+  function nuevaRonda() { goles = 0; tiros = 0; res = []; pateo = []; nuevoTurno(); }
   SCENES.penales = {
     enter(sal) {
       window.__salida_penales = (sal && typeof sal === 'object') ? sal : null;
       if (!fondo) fondo = hacerFondo();
-      goles = 0; tiros = 0; necesita = [3, 4, 5][SAVE.dif]; apunta = 0; fin = 0;
+      necesita = NEC; apunta = 0; fin = 0;
       gl = { x: 0, objX: 0, pose: 0, salto: 0 };
-      pelota = null; msg = '¡Mirá para dónde se inclina!'; msgT = 3.5;
-      nuevoTurno(); t = -1.2;
+      pelota = null; msg = '¡Elegí un molino! ¿Adivinará Glaciar?'; msgT = 3.5;
+      nuevaRonda(); t = -1.2;
       playSong('penales');
     },
     update(dt) {
@@ -76,29 +82,33 @@
       if (st === 'piensa' || st === 'listo2') {
         if (inp.p.left && apunta > -1) { apunta--; SFX.move(); }
         if (inp.p.right && apunta < 1) { apunta++; SFX.move(); }
-        // si tarda mucho, Glaciar cambia de idea (y lo muestra)
-        if (t > D().cambia) nuevoTurno();
         if (inp.p.a && t > 0.25) {
           st = 'vuela'; t = 0; tiros++; SFX.patada();
+          lado = eligeGlaciar(); pateo.push(apunta);
           pelota = { a: apunta, t: 0 };
-          // Glaciar se tira hacia el lado que eligió (salvo que esté distraído)
-          gl.objX = distraido ? 0 : lado * 92; gl.salto = 1;
+          gl.objX = lado * 92; gl.salto = 1;
         }
       } else if (st === 'vuela') {
         pelota.t += dt / 0.6;
         if (pelota.t >= 1) {
           pelota.t = 1;
-          const ataja = !distraido && lado === pelota.a;
-          if (ataja) { SFX.atajo(); msg = ['¡La atajó!', '¡Uy! Probá el otro lado', '¡Casi! Mirá cómo se inclina'][tiros % 3]; msgT = 1.6; pelota.atajada = true; }
+          const ataja = lado === pelota.a;
+          const maña = ataja && SAVE.dif >= 2 && pateo.length >= 3 && pateo[pateo.length - 2] === pelota.a && pateo[pateo.length - 3] === pelota.a;
+          if (ataja) { SFX.atajo(); res.push('a'); msg = maña ? '¡Te adivinó! Cambiá de lado' : ['¡La atajó!', '¡Adivinó!', '¡Uy, por ahí no!'][tiros % 3]; msgT = 1.6; pelota.atajada = true; }
           else {
-            goles++; SFX.gol(); msg = goles >= necesita ? '¡GOOOL! ¡Ganaste!' : `¡GOOOL! Falta${necesita - goles > 1 ? 'n' : ''} ${necesita - goles}`; msgT = 1.8;
+            goles++; res.push('g'); SFX.gol(); msg = goles >= necesita ? '¡GOOOL! ¡Ganaste!' : '¡GOOOL!'; msgT = 1.8;
             for (let i = 0; i < 16; i++) chispas.push({ x: MOL[pelota.a], y: HOR - 10, vx: (Math.random() - .5) * 160, vy: -60 - Math.random() * 120, t: 0 });
           }
           st = 'resultado'; t = 0;
           if (goles >= necesita) { st = 'fin'; fin = 0; stopSong(); setTimeout(() => SFX.victoria(), 500); }
+          else if (goles + (TIROS - tiros) < necesita) { st = 'perdio'; }
         }
       } else if (st === 'resultado') {
         if (t > 1.6) { pelota = null; gl.salto = 0; nuevoTurno(); }
+      } else if (st === 'perdio') {
+        if (t > 1.6 && st !== 'revancha') { st = 'revancha'; t = 0; msg = '¡Revancha! Otra tanda'; msgT = 2.2; SFX.back(); }
+      } else if (st === 'revancha') {
+        if (t > 2.2) { pelota = null; nuevaRonda(); }
       }
       for (const c of chispas) { c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; }
       for (let i = chispas.length - 1; i >= 0; i--) if (chispas[i].t > 1.2) chispas.splice(i, 1);
@@ -115,19 +125,18 @@
       // Glaciar
       let f = 0;
       if (st === 'fin') f = fin < 1.6 ? 4 : 5;
-      else if (distraido) f = 0;
-      else if (st === 'piensa') f = lado < 0 ? 1 : (lado > 0 ? 2 : 3);
+      else if (st === 'piensa' || st === 'revancha') f = 0;
       else f = lado === 0 ? 3 : (lado < 0 ? 1 : 2);
-      if ((st === 'vuela' || st === 'resultado') && !distraido && lado !== 0) f = 3;
-      const gx = Math.round(160 - 40 + gl.x), gy = 64 - (st === 'vuela' && !distraido ? Math.round(Math.sin(Math.min(1, pelota ? pelota.t : 0) * Math.PI) * 10) : 0);
+      if ((st === 'vuela' || st === 'resultado' || st === 'perdio') && lado !== 0) f = 3;
+      const gx = Math.round(160 - 40 + gl.x), gy = 64 - (st === 'vuela' ? Math.round(Math.sin(Math.min(1, pelota ? pelota.t : 0) * Math.PI) * 10) : 0);
       ctx.fillStyle = 'rgba(80,120,160,0.25)'; ctx.fillRect(gx + 14, 148, 52, 5);
       ctx.drawImage(IMG.glaciar, f * 80, 0, 80, 88, gx, gy, 80, 88);
-      if (distraido && st === 'piensa') { panel(gx + 58, gy - 6, 22, 16); drawText('?', gx + 66, gy - 2, '#ffd23f'); }
+      if (st === 'piensa' && Math.floor(T * 2) % 2) { panel(gx + 58, gy - 6, 22, 16); drawText('?', gx + 66, gy - 2, '#ffd23f'); }
       // pelota de nieve
       if (pelota) {
         const p = pelota.t, tx = MOL[pelota.a], ty = HOR - 8;
         let x = 160 + (tx - 160) * p, y = 166 + (ty - 166) * p - Math.sin(p * Math.PI) * 30;
-        if (pelota.atajada && st === 'resultado') { x = 160 + gl.x; y = 90 + t * 120; }
+        if (pelota.atajada && (st === 'resultado' || st === 'perdio')) { x = 160 + gl.x; y = 90 + Math.min(t, 0.6) * 120; }
         const r = Math.max(3, Math.round(8 - 5 * p));
         ctx.fillStyle = '#2a1408'; ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), r + 1, 0, 7); ctx.fill();
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), r, 0, 7); ctx.fill();
@@ -143,15 +152,18 @@
       // marcador
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, 14);
       drawText('GLACIAR', 4, 4, '#ffd23f');
-      drawText('Goles:', 92, 4, '#ffffff');
-      for (let i = 0; i < necesita; i++) {
-        const x = 144 + i * 12; ctx.fillStyle = i < goles ? '#ffffff' : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(x + 4, 7, 4, 0, 7); ctx.fill();
+      drawText('Tiros:', 92, 4, '#ffffff');
+      for (let i = 0; i < TIROS; i++) {   // verde = gol, rojo = atajado, gris = falta patear
+        const x = 144 + i * 12, r = res[i];
+        ctx.fillStyle = '#28180f'; ctx.beginPath(); ctx.arc(x + 4, 7, 5, 0, 7); ctx.fill();
+        ctx.fillStyle = r === 'g' ? '#6ee06e' : r === 'a' ? '#ff5a5a' : 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(x + 4, 7, 4, 0, 7); ctx.fill();
       }
       drawText('Jefe del Mundo 2', W - textWidth('Jefe del Mundo 2') - 4, 4, '#ffd23f');
-      if (st === 'piensa' && t < 0) drawTextCenter('Palanca: apuntá   A: ¡patear!', 160, 20, '#ffffff', 1, '#28180f');
+      if (st === 'piensa' && t < 0) drawTextCenter('Palanca: elegí molino   A: ¡patear!', 160, 20, '#ffffff', 1, '#28180f');
+      if (st === 'piensa' && t >= 0 && tiros === 0) drawTextCenter('Meté 2 de 3', 160, 20, '#ffffff', 1, '#28180f');
       if (msgT > 0 && msg) { ctx.globalAlpha = Math.min(1, msgT); drawTextCenter(msg, 160, 112, '#ffd23f', 1, '#28180f'); ctx.globalAlpha = 1; }
     }
   };
   const chispas = [];
-  window.__penales = { get st() { return st; }, get goles() { return goles; }, get lado() { return lado; }, get distraido() { return distraido; }, set apunta(v) { apunta = v; } };
+  window.__penales = { get st() { return st; }, get goles() { return goles; }, get tiros() { return tiros; }, get lado() { return lado; }, get res() { return res; }, set apunta(v) { apunta = v; } };
 })();
