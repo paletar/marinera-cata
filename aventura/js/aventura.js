@@ -146,8 +146,10 @@ const SPR = {
   papa: { img: 'papa', fw: 22, fh: 36, q: [0], c: [1, 0, 2, 0], da: [4], chau: [5], fiesta: [3, 0] },
   doncacao: { img: 'doncacao', fw: 44, fh: 48, q: [3], enojado: [0, 1], feliz: [2, 3], c: [3, 2], izq: true },
   chip: { img: 'chip', fw: 21, fh: 49, q: [0], c: [1, 2, 3, 4], trepa: [5], levanta: [6] },
-  nico: { img: 'nico', fw: 11, fh: 27 }, caro: { img: 'caro', fw: 14, fh: 27 },
-  mia: { img: 'mia', fw: 10, fh: 27 }, iony: { img: 'iony', fw: 10, fh: 27 },
+  nico: { img: 'nico', fw: 18, fh: 31, q: [0], c: [1, 0, 2, 0], habla: [3, 0], esp: [4] },
+  caro: { img: 'caro', fw: 16, fh: 25, q: [0], c: [1, 0, 2, 0], habla: [3, 0], esp: [4] },
+  mia: { img: 'mia', fw: 17, fh: 25, q: [0], c: [1, 0, 2, 0], habla: [3, 0], esp: [4] },
+  iony: { img: 'iony', fw: 15, fh: 25, q: [0], c: [1, 0, 2, 0], habla: [3, 0], esp: [4] },
   coco: { img: 'coco', fw: 11, fh: 14, q: [0, 1], vel: 4 },
   sapo: { img: 'sapo', fw: 18, fh: 10, q: [0], despierto: [1] },
 };
@@ -194,8 +196,13 @@ function D(quien, cara, texto) {
   const lineas = wrapLines(texto, quien === 'narrador' ? 34 : 25), pags = [];
   for (let i = 0; i < lineas.length; i += 4) pags.push(lineas.slice(i, i + 4));
   return { tipo: 'dlg', quien, cara, lado, pags, pag: 0, n: 0, t0: 0,
-    init() { SFX.blip(); },
+    init() {
+      SFX.blip();
+      const a = ACT[quien];
+      if (a && SPR[a.spr] && SPR[a.spr].habla && a.anim === 'q') { a.anim = 'habla'; this.act = a; }
+    },
     update(dt) {
+      if (this.act && this.act.anim === 'habla' && this.pag >= this.pags.length - 1 && this.n >= this.pags[this.pag].join(' ').length) this.act.anim = 'q';
       this.t0 += dt; const total = this.pags[this.pag].join(' ').length;
       this.n = Math.min(total, this.n + dt * 45);
       if ((inp.p.a || inp.p.b) && this.t0 > 0.15) {
@@ -443,7 +450,7 @@ function dibujarActor(a) {
   if (!im) return;
   a.t += 1 / 60;
   const fr = S[a.anim] || S.q || [0];
-  const f = fr[Math.floor(a.t * (S.vel || 8)) % fr.length];
+  const f = fr[Math.floor(a.t * (a.anim === 'habla' ? 3 : (S.vel || 8))) % fr.length];
   const bob = (a.anim === 'c' && !S.c) ? Math.floor(a.t * 8) % 2 : 0;
   const x = Math.round(a.x - S.fw / 2), y = Math.round(piso() - S.fh - a.y - bob + (a.dy || 0));
   const flip = (a.dir < 0) !== !!S.izq;

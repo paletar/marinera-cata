@@ -243,7 +243,7 @@ function* hablarIony() {
 ESC.camarote = {
   fondo: 'camarote', piso: 168, inicio: 92, xmin: 8, xmax: 312, adentro: true,
   musica: () => F('noche') ? 'noche' : 'historieta',
-  actores() { return enfermos() || F('noche') ? [{ id: 'nico', x: 34 }, { id: 'iony', x: 56 }] : []; },
+  actores() { return enfermos() || F('noche') ? [{ id: 'nico', x: 34, anim: 'esp' }, { id: 'iony', x: 58, anim: 'esp' }] : []; },
   entrar: function* () {
     if (!F('noche') || F('empacho')) return;
     yield ESPERA(0.5);
@@ -309,6 +309,7 @@ ESC.selva = {
       llamar: { mia: function* () {
         yield LLAMA('mia');
         if (E.mel.includes('luz')) { yield D('mia', 'riendo', 'Dicen que tocás muy lindo. ¡Bzz!'); return; }
+        ACT.mia.anim = 'esp'; yield ESPERA(0.6); ACT.mia.anim = 'q';
         yield D('mia', 'contento', 'Las luciérnagas cantan con su luz. Escuchá el orden de los colores.');
         yield MUESTRA(['d', 'g', 'b'], 100, 40);
         yield D('mia', 'riendo', 'Dicen que si tocás lo mismo con la caracola, te regalan su canción.');
@@ -364,7 +365,9 @@ ESC.cueva = {
       llamar: { mia: function* () {
         yield LLAMA('mia');
         if (F('sapoMovido')) { yield D('mia', 'riendo', 'El sapo dice que ya está todo bien. Y que roncó un poquito.'); return; }
+        ACT.mia.anim = 'esp'; yield ESPERA(0.6);
         yield D('mia', 'contento', 'Señor sapo, ¿nos presta la peperina? Es para un té.');
+        ACT.mia.anim = 'q';
         yield D('sapo', '', 'Croac... Bueno, pero no me despierten más.');
         setF('sapoMovido');
         yield D('sapo', '', 'Y tomá, nena: un moño de bombón que encontré.');
@@ -483,6 +486,7 @@ ESC.puerta1 = {
           yield LLAMA('caro');
           if (tiene('plano')) { yield D('caro', 'contento', 'Ya tenés el plano. ¡Ahora faltan bloques y alguien que construya!'); return; }
           yield D('caro', 'contento', 'El río se mete por ahí. Si hacemos un dique, se calma. Te dibujo el plano.');
+          ACT.caro.anim = 'esp'; yield ESPERA(1.2); ACT.caro.anim = 'q';
           dar('plano'); yield PREMIO('plano');
           yield D('caro', 'riendo', 'Hacen falta 3 bloques de chocolate duro. ¡Vi uno en la playa y otro en la selva!');
         },
