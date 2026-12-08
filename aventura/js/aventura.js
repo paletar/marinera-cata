@@ -638,6 +638,7 @@ SCENES.avTitulo = {
   },
   draw() {
     if (IMG.fondo_titulo) ctx.drawImage(IMG.fondo_titulo, 0, 0, W, H);
+    drawTextCenter('La Marinera Cata 2', 160, 8, '#ffd23f', 2, '#28180f');
     panel(70, 108, 180, 66, 'rgba(40,20,10,0.88)', '#ffd23f');
     drawTextCenter('Capítulo 1', 160, 113, '#ffd23f');
     drawTextCenter('La Isla de Chocolate', 160, 124, '#fff');
