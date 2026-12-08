@@ -2,7 +2,7 @@
 // Carga de imágenes y arranque
 (function () {
   const A = 'assets/';
-  const fondos = ['cubierta', 'isla', 'selva', 'cueva', 'lago', 'corazon', 'puerta1', 'camarote', 'fabrica'];
+  const fondos = ['cubierta', 'isla', 'selva', 'cueva', 'lago', 'corazon', 'puerta1', 'puerta_rio', 'puerta_dique', 'camarote', 'fabrica'];
   const caras = ['caro_contento', 'caro_riendo', 'caro_triste', 'cata_contento', 'cata_enojado', 'cata_riendo', 'cata_sorprendido', 'cata_triste',
     'chip_contento', 'chip_enojado', 'chip_riendo', 'chip_sorprendido', 'chip_triste', 'coco_riendo', 'doncacao_contento', 'doncacao_enojado',
     'iony_contento', 'iony_riendo', 'iony_triste', 'mia_contento', 'mia_riendo', 'nico_contento', 'nico_riendo', 'nico_triste',

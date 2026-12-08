@@ -446,7 +446,7 @@ function* abrirPuerta() {
   yield IR('fabrica', 40);
 }
 ESC.puerta1 = {
-  fondo: 'puerta1', piso: 152, inicio: 14, xmax: 304, musica: 'torre',
+  fondo: () => F('dique') ? 'puerta_dique' : 'puerta_rio', piso: 152, inicio: 14, xmax: 304, musica: 'torre',
   salidas: { izq: { a: 'corazon', x: 306, dir: -1 } },
   entrar: function* () {
     if (F('puertaVista')) return;
@@ -456,16 +456,8 @@ ESC.puerta1 = {
     yield D('cata', 'sorprendido', '¿Quién grita ahí adentro?');
     yield D('cata', 'contento', 'Y el río se desborda por todos lados... ¡Qué enchastre!');
   },
-  dibujarFondo() {
-    const p = piso();
-    if (!F('dique')) {
-      for (let x = 214; x < 320; x += 2) { const y = p - 4 + Math.sin(x * 0.2 + T * 5) * 2; ctx.fillStyle = '#6a3a1a'; ctx.fillRect(x, y, 2, H - y); ctx.fillStyle = '#9a5a2a'; ctx.fillRect(x, y, 2, 1); }
-      ctx.fillStyle = '#6a3a1a'; ctx.beginPath(); ctx.ellipse(170, p + 3, 34, 5, 0, 0, 7); ctx.fill();
-      for (let i = 0; i < nBloques(); i++) bloqueGrande(234 + i * 6, p - i * 6 - 2);
-    } else {
-      for (let x = 250; x < 320; x += 2) { const y = p + 2 + Math.sin(x * 0.15 + T * 2); ctx.fillStyle = '#6a3a1a'; ctx.fillRect(x, y, 2, H - y); }
-      for (let i = 0; i < 3; i++) bloqueGrande(236 + (i % 2) * 8, p - i * 9 + 6);
-    }
+  dibujarFondo() {   // los bloques que va trayendo Mr. Chip, al lado del río
+    if (!F('dique')) for (let i = 0; i < nBloques(); i++) bloqueGrande(222 + i * 12, piso() - (i === 2 ? 10 : 0));
   },
   cosas: [
     { id: 'puerta', n: 'Puerta gigante', x: 166, y: 84, w: 40,
