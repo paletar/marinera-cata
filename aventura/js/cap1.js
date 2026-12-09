@@ -606,3 +606,5 @@ PISTA = () => {
   if (!F('cascada')) return { k: 'cascada', p: ['Tocá Derretir cerca de la pared de chocolate.', 'Cangrejo, ballena, cangrejo: derecha, abajo, derecha.'] };
   return null;
 };
+
+CAPS[1] = { PISTA, TOCAR, TRIPU_NO };

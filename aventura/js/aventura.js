@@ -5,14 +5,32 @@
    ===================================================================== */
 
 // ---------- Estado y guardado ----------
-const AVKEY = 'cata.aventura';
 let E = null;
-function nuevoEstado() {
-  return { esc: 'cubierta', x: 60, dir: 1, items: [], f: {}, mel: [], acc: [], pistas: {}, tAv: 0,
-           ropa: { pan: 0, rem: 0, anteojos: false, estrellita: false, cabeza: '', collar: false } };
+const avKey = cap => cap === 2 ? 'cata.aventura2' : 'cata.aventura';
+function ropaNormal(r) {   // pasa la ropa de partidas viejas al formato nuevo
+  r = Object.assign({ pan: 0, rem: 0, anteojos: false, cabeza: '', cuello: '', mejilla: '', mitones: false }, r || {});
+  if (r.collar === true) r.cuello = 'collar';
+  if (r.estrellita === true) r.mejilla = 'estrellita';
+  delete r.collar; delete r.estrellita;
+  return r;
 }
-function guardarAv() { try { localStorage.setItem(AVKEY, JSON.stringify(E)); } catch (e) {} }
-function cargarAv() { try { return JSON.parse(localStorage.getItem(AVKEY) || 'null'); } catch (e) { return null; } }
+function nuevoEstado(cap = 1) {
+  const e = { cap, esc: 'cubierta', x: 60, dir: 1, items: [], f: {}, mel: [], acc: [], pistas: {}, tAv: 0, visit: {},
+              rimas: [], fila: [], pingus: [], ropa: ropaNormal() };
+  if (cap === 2) {   // arranca con lo que trae del capítulo 1
+    const c1 = cargarAv(1);
+    Object.assign(e, { esc: 'hcubierta', x: 60, mel: ['luz', 'derretir'], items: ['caracola', 'brujula'], f: { caracola: true, zarpo: true } });
+    if (c1) { e.acc = (c1.acc || []).slice(); e.ropa = ropaNormal(c1.ropa); }
+  }
+  return e;
+}
+function guardarAv() { try { localStorage.setItem(avKey(E.cap || 1), JSON.stringify(E)); } catch (e) {} }
+function cargarAv(cap = 1) {
+  try { const e = JSON.parse(localStorage.getItem(avKey(cap)) || 'null'); if (e) { e.cap = cap; e.ropa = ropaNormal(e.ropa); } return e; } catch (e) { return null; }
+}
+const CAPS = {};
+function usarCap(n) { const c = CAPS[n]; PISTA = c.PISTA; TOCAR = c.TOCAR; TRIPU_NO = c.TRIPU_NO || null; LLAMAR_GLOBAL = c.LLAMAR || {}; LIBRETA = c.LIBRETA || (() => []); LUGARES = c.LUGARES || []; }
+let LLAMAR_GLOBAL = {};
 const tiene = id => E.items.includes(id);
 function dar(id) { if (!tiene(id)) E.items.push(id); E.tAv = 0; guardarAv(); }
 function sacar(id) { E.items = E.items.filter(x => x !== id); guardarAv(); }
@@ -20,7 +38,7 @@ const F = k => E.f[k];
 function setF(k, v = true) { E.f[k] = v; E.tAv = 0; guardarAv(); }
 
 // ---------- Objetos de la mochila ----------
-const ICON_IDX = ['mapa', 'caracola', 'galleta', 'palito', 'olla', 'manzanilla', 'menta', 'peperina', 'cedron', 'agua', 'plano', 'brujula', 'bloque'];
+const ICON_IDX = ['mapa', 'caracola', 'galleta', 'palito', 'olla', 'manzanilla', 'menta', 'peperina', 'cedron', 'agua', 'plano', 'brujula', 'bloque', 'cuchara', 'batidora', 'cana', 'sombrilla', 'cono', 'libreta'];
 const ITEMS = {
   mapa:       { n: 'Mapa de Caro', d: 'Un mapa con una isla marrón. ¡Huele a chocolate!' },
   caracola:   { n: 'Caracola', d: 'Mi caracola mágica. Se toca con el botón Y.' },
@@ -36,11 +54,22 @@ const ITEMS = {
   agua:       { n: 'Agua dulce', d: 'La cantimplora llena de agua de la vertiente.' },
   plano:      { n: 'Plano del dique', d: 'Caro dibujó dónde van los bloques.' },
   brujula:    { n: 'Fragmento de brújula', d: 'El primer pedacito. Faltan nueve.' },
+  brujula2:   { n: 'Dos fragmentos de brújula', d: 'Ya tengo dos. Faltan ocho.', icono: ['brujula'] },
+  mapa2:      { n: 'Mapa de la isla', d: 'El mapa que dibujó Caro. Sirve para viajar rápido.', icono: ['mapa'] },
+  libreta:    { n: 'Libreta de Caro', d: 'Caro anota lo que falta hacer.' },
+  cuchara:    { n: 'Cuchara gigante', d: 'Una cuchara de helado más alta que yo. Larga y firme.' },
+  batidora:   { n: 'Batidora rota', d: 'Está rota, no bate nada. Tiene el batidor torcido.' },
+  cana:       { n: 'Caña de pescar', d: 'La caña que armó Iony con la cuchara y el batidor.' },
+  sombrilla:  { n: 'Sombrillita de cóctel', d: 'Una sombrillita chiquita. No tapa ni a una hormiga.' },
+  cono:       { n: 'Cucurucho vacío', d: 'Un cucurucho sin helado. Qué tristeza.' },
 };
 const ACCS = {
   anteojos:  { n: 'Anteojos redondos' }, collar: { n: 'Collar de bombones' }, estrellita: { n: 'Estrellita en el cachete' },
-  mono: { n: 'Moño de bombón' }, gorrito: { n: 'Gorrito de chocolate blanco' }, remeras: { n: 'Remeras de colores' }
+  mono: { n: 'Moño de bombón' }, gorrito: { n: 'Gorrito de chocolate blanco' }, remeras: { n: 'Remeras de colores' },
+  bufanda: { n: 'Bufanda rayada' }, orejeras: { n: 'Orejeras de pingüino' }, pompon: { n: 'Gorro de pompón' },
+  mitones: { n: 'Mitones' }, escarcha: { n: 'Escarcha en el cachete' }
 };
+const TOTAL_ROPA = 11;
 function dibujarIcono(id, x, y, k = 1) {
   const it = ITEMS[id] || {};
   for (const n of (it.icono || [id])) {
@@ -53,7 +82,7 @@ function dibujarIcono(id, x, y, k = 1) {
 const NOTAS = { g: { n: 'gaviota', i: 0, f: 'G5', c: '#ffd23f' }, b: { n: 'ballena', i: 1, f: 'A4', c: '#4a7be0' },
                 d: { n: 'delfín', i: 2, f: 'E5', c: '#a86ee6' }, c: { n: 'cangrejo', i: 3, f: 'C5', c: '#e8463a' } };
 const DIR_NOTA = { up: 'g', down: 'b', left: 'd', right: 'c' };
-const MELODIAS = { gaviotas: { n: 'Gaviotas', s: ['g', 'g', 'c'] }, luz: { n: 'Luz', s: ['d', 'g', 'b'] }, derretir: { n: 'Derretir', s: ['c', 'b', 'c'] } };
+const MELODIAS = { gaviotas: { n: 'Gaviotas', s: ['g', 'g', 'c'] }, luz: { n: 'Luz', s: ['d', 'g', 'b'] }, derretir: { n: 'Derretir', s: ['c', 'b', 'c'] }, viento: { n: 'Viento', s: ['g', 'd', 'g'] } };
 function tocarNota(k, t0) {   // nota fuerte y clara (se tiene que oír en la tele)
   audioInit(); if (!AC) return; t0 = t0 || now() + 0.03;
   const f = NOTE(NOTAS[k].f);
@@ -106,14 +135,19 @@ function reglasRopa(busto) {
   }
   return R;
 }
-// el moño cambia de tono si no contrasta con el pañuelo
-function tonoMono() { return [0, 1, 2].includes(E.ropa.pan) ? 0.13 : null; }
+// accesorios que cambian de tono si no contrastan con el pañuelo
+function tonoAcc(nombre) {
+  if (/mono$/.test(nombre)) return [0, 1, 2].includes(E.ropa.pan) ? 0.13 : null;
+  if (/(bufanda|pompon)$/.test(nombre)) return [0, 1].includes(E.ropa.pan) ? 0.55 : null;
+  return null;
+}
 const cacheRopa = {};
 function claveRopa() { return JSON.stringify(E.ropa); }
 function capasAcc(pref) {
   const r = E.ropa, L = [];
-  if (r.collar) L.push(pref + 'collar');
-  if (r.estrellita) L.push(pref + 'estrellita');
+  if (r.cuello) L.push(pref + r.cuello);
+  if (r.mejilla) L.push(pref + r.mejilla);
+  if (r.mitones) L.push(pref + 'mitones');
   if (r.anteojos) L.push(pref + 'anteojos');
   if (r.cabeza) L.push(pref + r.cabeza);
   return L;
@@ -121,7 +155,8 @@ function capasAcc(pref) {
 function pegarAcc(c, nombre) {
   const im = IMG[nombre]; if (!im) return;
   const x2 = c.getContext('2d');
-  if (/mono$/.test(nombre) && tonoMono() !== null) x2.drawImage(recolorear(im, [{ h: tonoMono(), v: 1.1, t: (h, s) => s > 0.25 }]), 0, 0);
+  const h = tonoAcc(nombre);
+  if (h !== null) x2.drawImage(recolorear(im, [{ h, v: 1.1, t: (hh, s) => s > 0.25 }]), 0, 0);
   else x2.drawImage(im, 0, 0);
 }
 function cataBusto(cara) {
@@ -138,8 +173,11 @@ function cataCuerpo() {
 function ganarAcc(id) {
   if (!E.acc.includes(id)) E.acc.push(id);
   const r = E.ropa;
-  if (id === 'anteojos' || id === 'collar' || id === 'estrellita') r[id] = true;
-  if (id === 'mono' || id === 'gorrito') r.cabeza = id;
+  if (id === 'anteojos') r.anteojos = true;
+  if (id === 'mitones') r.mitones = true;
+  if (id === 'collar' || id === 'bufanda') r.cuello = id;
+  if (id === 'estrellita' || id === 'escarcha') r.mejilla = id;
+  if (['mono', 'gorrito', 'orejeras', 'pompon'].includes(id)) r.cabeza = id;
   guardarAv();
 }
 
@@ -155,9 +193,14 @@ const SPR = {
   iony: { img: 'iony', fw: 15, fh: 25, q: [0], c: [1, 0, 2, 0], habla: [3, 0], esp: [4] },
   coco: { img: 'coco', fw: 11, fh: 14, q: [0, 1], vel: 4 },
   sapo: { img: 'sapo', fw: 18, fh: 10, q: [0], despierto: [1] },
+  pinwi: { img: 'pinwi', fw: 19, fh: 25, q: [0], c: [1, 0, 2, 0], feliz: [3, 0] },
+  glaciar: { img: 'glaciar', fw: 80, fh: 88, q: [3], enojado: [0], riendo: [1, 2], feliz: [5] },
+  pingu: { img: 'pinguinito', fw: 12, fh: 13, q: [0] },
 };
 const NOMBRES = { cata: 'Cata', papa: 'Papá', nico: 'Nico', caro: 'Caro', mia: 'Mia', iony: 'Iony', chip: 'Mr. Chip', coco: 'Coco',
-                  doncacao: 'Don Cacao', sapo: 'Sapo de chocolate', luci: 'Luciérnagas' };
+                  doncacao: 'Don Cacao', sapo: 'Sapo de chocolate', luci: 'Luciérnagas', pinwi: 'Pinwi', glaciar: 'Glaciar', pingu: 'Pingüinito', jefe: 'Jefe pingüino', muneco: 'Muñeco de nieve' };
+// cada uno habla con un sonidito distinto
+const VOZ = { cata: 880, papa: 330, nico: 600, caro: 740, mia: 820, iony: 660, chip: 260, coco: 1200, doncacao: 220, glaciar: 150, pinwi: 1050, pingu: 1350, jefe: 1250, sapo: 300, luci: 1500, muneco: 400 };
 
 // ---------- Escena actual ----------
 const ESC = {};           // escenas del capítulo (las llena cap1.js)
@@ -170,11 +213,49 @@ function actor(id) { return id === 'cata' ? cata : ACT[id]; }
 function entrarEscena(nombre, x, dir) {
   E.esc = nombre; esc = ESC[nombre];
   cata.x = x != null ? x : (esc.inicio || 60); cata.dir = dir || 1; cata.y = 0; cata.anim = 'q'; cata.vis = true;
-  ACT = {}; fx = [];
+  ACT = {}; fx = []; huellas = [];
   for (const a of (esc.actores ? esc.actores() : [])) ACT[a.id] = mkAct(a);
+  if (!E.visit) E.visit = {};
+  E.visit[nombre] = true;
+  armarFila();
   const m = typeof esc.musica === 'function' ? esc.musica() : esc.musica; if (m) playSong(m);
   E.x = cata.x; E.dir = cata.dir; guardarAv();
   if (esc.entrar) correr(esc.entrar);
+}
+
+// ---------- Fila: la tripulación y los pingüinitos siguen a Cata (capítulo 2) ----------
+let hist = [], huellas = [];
+const hayFila = () => E.cap === 2 && !esc.sinFila;
+const BUFANDAS = { p1: '#e8463a', p2: '#4caf50', p3: '#5ac8f0' };
+function armarFila() {
+  hist = [];
+  if (!hayFila()) return;
+  const ids = (E.fila || []).concat(E.pingus || []);
+  ids.forEach((id, i) => {
+    const esP = !!BUFANDAS[id], x = Math.max(8, Math.min(312, cata.x - cata.dir * 18 * (i + 1)));
+    ACT[id] = mkAct({ id, spr: esP ? 'pingu' : id, x, dir: cata.dir, sigue: true, bufanda: BUFANDAS[id], capa: -1 });
+  });
+  for (let i = 0; i < 120; i++) hist.push(cata.x - cata.dir * (120 - i) * 0.9);
+}
+function sumarFila(id) {   // alguien de la tripulación se suma a la fila (máximo 2)
+  if (!RESP_TRIPU[id]) return;
+  E.fila = [id].concat((E.fila || []).filter(x => x !== id));
+  while (E.fila.length > 2) { const fuera = E.fila.pop(); delete ACT[fuera]; }
+  if (ACT[id]) { ACT[id].sigue = true; ACT[id].capa = -1; }
+  guardarAv();
+}
+function sumarPingu(id) { if (!E.pingus.includes(id)) E.pingus.push(id); guardarAv(); }
+function moverFila(dt) {
+  if (!hayFila()) return;
+  if (!hist.length || Math.abs(hist[hist.length - 1] - cata.x) > 0.5) { hist.push(cata.x); if (hist.length > 200) hist.shift(); }
+  const ids = (E.fila || []).concat(E.pingus || []);
+  ids.forEach((id, i) => {
+    const a = ACT[id]; if (!a || !a.sigue) return;
+    const obj = hist[Math.max(0, hist.length - 1 - (i + 1) * 16)];
+    const d = obj - a.x;
+    if (Math.abs(d) > 1) { a.x += Math.sign(d) * Math.min(Math.abs(d), 80 * dt); a.dir = Math.sign(d); a.anim = 'c'; }
+    else { a.anim = 'q'; a.dir = cata.x >= a.x ? 1 : -1; }
+  });
 }
 
 // ---------- Guiones (generadores) ----------
@@ -184,7 +265,11 @@ const ocupado = () => !!guion || cola.length > 0;
 function avanzar(val) {
   for (;;) {
     const r = guion.next(val); val = undefined;
-    if (r.done) { guion = null; cmd = null; for (const id of temp.splice(0)) delete ACT[id]; return; }
+    if (r.done) {
+      guion = null; cmd = null;
+      for (const id of temp.splice(0)) { if (hayFila() && RESP_TRIPU[id] && ACT[id]) sumarFila(id); else delete ACT[id]; }
+      return;
+    }
     if (r.value && r.value.update) { cmd = r.value; if (cmd.init) cmd.init(); return; }
   }
 }
@@ -200,14 +285,15 @@ function D(quien, cara, texto) {
   for (let i = 0; i < lineas.length; i += 4) pags.push(lineas.slice(i, i + 4));
   return { tipo: 'dlg', quien, cara, lado, pags, pag: 0, n: 0, t0: 0,
     init() {
-      SFX.blip();
+      window.__ult = texto;
       const a = ACT[quien];
       if (a && SPR[a.spr] && SPR[a.spr].habla && a.anim === 'q') { a.anim = 'habla'; this.act = a; }
     },
     update(dt) {
       if (this.act && this.act.anim === 'habla' && this.pag >= this.pags.length - 1 && this.n >= this.pags[this.pag].join(' ').length) this.act.anim = 'q';
       this.t0 += dt; const total = this.pags[this.pag].join(' ').length;
-      this.n = Math.min(total, this.n + dt * 45);
+      const antes = this.n; this.n = Math.min(total, this.n + dt * 45);
+      if (Math.floor(this.n / 3) > Math.floor(antes / 3) && AC) tone((VOZ[this.quien] || 700) * (0.92 + Math.random() * 0.16), now(), 0.035, 'square', 0.025);
       if ((inp.p.a || inp.p.b) && this.t0 > 0.15) {
         if (this.n < total) this.n = total;
         else { this.pag++; this.n = 0; this.t0 = 0; if (this.pag >= this.pags.length) return true; SFX.blip(); }
@@ -215,6 +301,19 @@ function D(quien, cara, texto) {
       return false;
     },
     draw() { dibujarDialogo(this); } };
+}
+function ELIGE(ops) {
+  return { i: 0, t: 0, update(dt) {
+    this.t += dt;
+    if (inp.p.up) { this.i = (this.i + ops.length - 1) % ops.length; SFX.move(); }
+    if (inp.p.down) { this.i = (this.i + 1) % ops.length; SFX.move(); }
+    if (inp.p.a && this.t > 0.2) { this.valor = this.i; SFX.ok(); return true; }
+    return false;
+  }, draw() {
+    const h = ops.length * 11 + 10, y = H - h - 4;
+    panel(4, y, 312, h, 'rgba(255,250,240,0.97)', '#28180f');
+    ops.forEach((o, k) => drawText((k === this.i ? '> ' : '  ') + o, 9, y + 6 + k * 11, k === this.i ? '#c0392b' : '#28180f'));
+  } };
 }
 function ESPERA(s) { return { t: 0, update(dt) { return (this.t += dt) >= s; } }; }
 function CAMINA(id, x, vel = 60) {
@@ -274,6 +373,7 @@ function IR(nombre, x, dir) {
 function entrarEscenaSinGuion(nombre, x, dir) { const g = ESC[nombre].entrar; ESC[nombre].entrar = null; entrarEscena(nombre, x, dir); ESC[nombre].entrar = g; }
 function LLAMA(id, lado) {   // alguien de la tripulación viene a ayudar
   const d = lado || (cata.x > 160 ? -1 : 1);
+  if (ACT[id] && ACT[id].sigue) { ACT[id].sigue = false; temp.push(id); return CAMINA(id, Math.max(12, Math.min(308, cata.x + d * 20)), 120); }
   const a = mkAct({ id, x: cata.x + d * 90, dir: -d }); ACT[id] = a; temp.push(id);
   return CAMINA(id, Math.max(12, Math.min(308, cata.x + d * 20)), 120);
 }
@@ -281,6 +381,13 @@ function SEVA(id) { return { t: 0, update(dt) { const a = ACT[id]; if (!a) retur
 let fadeA = 0;
 
 // ---------- Efectos ----------
+function dibujarNieve(n) {
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < n; i++) {
+    const v = 12 + (i % 5) * 6, x = (i * 53 + Math.sin(T + i) * 6 + T * 8) % 324, y = (i * 37 + T * v) % 184;
+    ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, i % 3 ? 1 : 2, i % 3 ? 1 : 2);
+  }
+}
 function efecto(f) { fx.push(Object.assign({ t: 0 }, f)); }
 function fxGaviotas() {
   efecto({ dur: 4, draw() {
@@ -321,13 +428,16 @@ function usarCon(id) {
   const c = cerca, esTripu = !!RESP_TRIPU[id] || id === 'coco';
   if (id === 'coco') { correr(pistaCoco(true)); return; }
   if (id === 'caracola') { abrirCaracola(); return; }
+  if (id === 'mapa2') { abrirMapa(); return; }
+  if (id === 'libreta') { abrirLibreta(); return; }
   if (esTripu && c && c.llamar && c.llamar[id]) { correr(c.llamar[id].call(c)); return; }
   if (!esTripu && c && c.usar && c.usar[id]) { correr(c.usar[id].call(c)); return; }
   if (esTripu && esc.llamar && esc.llamar[id]) { correr(esc.llamar[id]()); return; }
   if (esTripu && TRIPU_NO && TRIPU_NO(id)) { correr(decir(TRIPU_NO(id))); return; }
+  if (esTripu && LLAMAR_GLOBAL[id]) { const g = LLAMAR_GLOBAL[id](); if (g) { correr(g); return; } }
   if (esTripu) {
     const frase = RESP_TRIPU[id][Math.floor(Math.random() * RESP_TRIPU[id].length)];
-    correr(function* () { yield LLAMA(id); yield D(id, 'contento', frase); yield SEVA(id); });
+    correr(function* () { yield LLAMA(id); yield D(id, 'contento', frase); if (!hayFila()) yield SEVA(id); });
     return;
   }
   if (c) correr(decir([`¿${ITEMS[id].n} con ${c.n.toLowerCase()}? No, no tiene sentido.`, `Eso no sirve con ${c.n.toLowerCase()}.`]));
@@ -343,6 +453,7 @@ function pistaCoco(pedida) {
   const txt = p.p[Math.min(n, p.p.length - 1)];
   return (function* () {
     if (!pedida) SFX.ok();
+    if (E.cap === 2 && Math.random() < 0.4) yield D('coco', 'riendo', ['¡Cra! ¡Qué frío! Se me congelaron las plumas.', '¡Cra! ¿Qué le dijo un pingüino a otro? ¡Qué pingüino sos!', '¡Cra! ¡Brrr! Tengo la cola de helado de limón.'][Math.floor(Math.random() * 3)]);
     yield D('coco', 'riendo', '¡Cra! ' + txt);
   })();
 }
@@ -380,6 +491,7 @@ function tocarMelodia(m) {
   if (r) return r;
   if (sabe && m === 'gaviotas') return (function* () { if (!esc.adentro) fxGaviotas(); yield D('cata', 'riendo', esc.adentro ? 'Acá adentro no hay gaviotas... ¡pero suena lindo!' : '¡Las gaviotas bailan!'); })();
   if (sabe && m === 'luz') return (function* () { fxLuz(); yield ESPERA(0.6); yield D('cata', 'riendo', 'Todo brilla un ratito. ¡Qué lindo!'); })();
+  if (sabe && m === 'viento') return (function* () { yield D('cata', 'riendo', 'Sopla un vientito fresco. ¡Qué rico!'); })();
   if (sabe && m === 'derretir') return (function* () { yield D('cata', 'contento', 'Mmm, acá no hay nada para derretir.'); })();
   return (function* () { yield D('cata', 'contento', ['Linda música... pero no pasó nada.', 'Tralalá. Nada.', 'Suena lindo. ¿Será una melodía mágica?'][Math.floor(Math.random() * 3)]); })();
 }
@@ -399,13 +511,61 @@ function dibujarCaracola() {
     panel(x, y, 22, 22, 'rgba(20,30,60,0.9)', '#ffd23f');
     if (car.notas[i]) dibujarNota(car.notas[i], x - 1, y - 1, 2);
   }
-  drawTextCenter('Tocá 3 notas · B para salir', 160, 142, '#cfe0ff');
+  drawTextCenter('Tocá 3 notas · B para salir', 160, 138, '#cfe0ff');
   const sabidas = ['gaviotas', ...E.mel];
   sabidas.forEach((m, i) => {
-    const x = 8 + i * 106, y = 158;
+    const x = 8 + (i % 2) * 160, y = 152 + Math.floor(i / 2) * 13;
     drawText(MELODIAS[m].n, x, y + 3, '#ffe6a0');
     MELODIAS[m].s.forEach((k, j) => dibujarNota(k, x + textWidth(MELODIAS[m].n) + 4 + j * 13, y));
   });
+}
+
+// ---------- Mapa de la isla (capítulo 2) ----------
+let LUGARES = [], mapaSel = 0;
+function abrirMapa() {
+  const vis = LUGARES.filter(l => E.visit[l.esc]);
+  if (!vis.length) { correr(decir('El mapa está en blanco todavía.')); return; }
+  mapaSel = Math.max(0, vis.findIndex(l => l.esc === E.esc)); modo = 'mapa'; SFX.ok();
+}
+function updateMapa() {
+  const vis = LUGARES.filter(l => E.visit[l.esc]);
+  if (inp.p.left || inp.p.up) { mapaSel = (mapaSel + vis.length - 1) % vis.length; SFX.move(); }
+  if (inp.p.right || inp.p.down) { mapaSel = (mapaSel + 1) % vis.length; SFX.move(); }
+  if (inp.p.b) { modo = 'juego'; SFX.back(); return; }
+  if (inp.p.a) {
+    const l = vis[mapaSel]; modo = 'juego'; SFX.ok();
+    if (l.esc !== E.esc) correr(function* () { yield IR(l.esc, l.xe || 40, 1); });
+  }
+}
+function dibujarMapa() {
+  if (IMG.mapa_helado) ctx.drawImage(IMG.mapa_helado, 0, 0);
+  const vis = LUGARES.filter(l => E.visit[l.esc]);
+  vis.forEach((l, i) => {
+    const sel = i === mapaSel, aca = l.esc === E.esc;
+    ctx.fillStyle = aca ? '#ffd23f' : '#c0392b'; ctx.beginPath(); ctx.arc(l.x, l.y, sel ? 4 : 3, 0, 7); ctx.fill();
+    const tw = textWidth(l.n), lx = Math.max(2, Math.min(W - tw - 6, l.x - tw / 2 - 2));
+    panel(lx, l.y + 5, tw + 4, 10, sel ? '#28180f' : 'rgba(255,250,235,0.85)', sel ? '#ffd23f' : '#8a6a40');
+    drawText(l.n, lx + 2, l.y + 6, sel ? '#ffd23f' : '#28180f');
+  });
+  panel(4, 4, 168, 12, 'rgba(40,24,15,0.85)', '#ffd23f'); drawText('A viajar · B cerrar', 8, 6, '#fff');
+}
+
+// ---------- Libreta de Caro ----------
+let LIBRETA = () => [];
+function abrirLibreta() { modo = 'libreta'; SFX.ok(); }
+function dibujarLibreta() {
+  panel(40, 14, 240, 150, '#fff8e6', '#8a6a40');
+  for (let y = 36; y < 160; y += 12) { ctx.fillStyle = '#d6e4f0'; ctx.fillRect(46, y, 228, 1); }
+  drawTextCenter('Libreta de Caro', 160, 20, '#c0392b');
+  let y = 38;
+  for (const l of LIBRETA().filter(Boolean)) {
+    const [hecho, txt] = l;
+    ctx.fillStyle = '#28180f'; ctx.fillRect(50, y, 7, 7); ctx.fillStyle = '#fff8e6'; ctx.fillRect(51, y + 1, 5, 5);
+    if (hecho) { ctx.fillStyle = '#2e9e44'; ctx.fillRect(52, y + 2, 3, 3); }
+    wrapLines(txt, 26).forEach((t, k) => drawText(t, 62, y + k * 10, hecho ? '#8a8a8a' : '#28180f'));
+    y += 12 + (wrapLines(txt, 26).length - 1) * 10;
+  }
+  drawTextCenter('A o B para cerrar', 160, 154, '#8a6a40');
 }
 
 // ---------- Mochila ----------
@@ -460,11 +620,13 @@ function dibujarActor(a) {
   const f = fr[Math.floor(a.t * (a.anim === 'habla' ? 3 : (S.vel || 8))) % fr.length];
   const bob = (a.anim === 'c' && !S.c) ? Math.floor(a.t * 8) % 2 : 0;
   const x = Math.round(a.x - S.fw / 2), y = Math.round(piso() - S.fh - a.y - bob + (a.dy || 0));
-  const flip = (a.dir < 0) !== !!S.izq;
+  if (a.y < 4 && S.fh < 60 && !a.sinSombra) { ctx.fillStyle = 'rgba(40,30,60,0.18)'; ctx.beginPath(); ctx.ellipse(Math.round(a.x), piso() + 0.5, Math.max(4, S.fw * 0.32), 1.6, 0, 0, 7); ctx.fill(); }
+  const flip = ((a.mira || a.dir) < 0) !== !!S.izq;
   ctx.save();
   if (flip) { ctx.translate(x + S.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, f * S.fw, 0, S.fw, S.fh, 0, 0, S.fw, S.fh); }
   else ctx.drawImage(im, f * S.fw, 0, S.fw, S.fh, x, y, S.fw, S.fh);
   ctx.restore();
+  if (a.bufanda) { ctx.fillStyle = a.bufanda; ctx.fillRect(x + 2, y + 7, 8, 2); ctx.fillRect(x + (flip ? 8 : 2), y + 9, 2, 2); }
 }
 function dibujarBrillo(x, y) {
   const k = Math.floor(tBrillo * 6) % 2;
@@ -484,10 +646,12 @@ function dibujarDialogo(d) {
   let busto = null;
   if (d.quien === 'cata') busto = cataBusto(d.cara);
   else busto = IMG['cara_' + d.quien + '_' + d.cara] || IMG['cara_' + d.quien + '_contento'] || IMG['cara_' + d.quien + '_riendo'];
-  const bx = izq ? 0 : W - 96;
+  let bx = izq ? 0 : W - (busto ? busto.width : 96);
+  let by = H - (busto ? busto.height : 128);
+  if ((d.cara === 'sorprendido' || d.cara === 'enojado') && d.pag === 0 && d.t0 < 0.35) { bx += Math.round(Math.random() * 4 - 2); by += Math.round(Math.random() * 2 - 1); }
   const px = busto ? (izq ? 92 : 4) : 20, pw = busto ? 224 : 280;
   panel(px, 124, pw, 52, 'rgba(255,250,240,0.96)', '#28180f');
-  if (busto) ctx.drawImage(busto, bx, H - 128);
+  if (busto) ctx.drawImage(busto, bx, by);
   const nom = NOMBRES[d.quien] || d.quien;
   const nx = izq ? px + 6 : px + pw - textWidth(nom) - 14;
   panel(nx, 114, textWidth(nom) + 8, 12, '#28180f', '#ffd23f');
@@ -510,6 +674,9 @@ SCENES.aventura = {
     if (ocupado()) { cerca = null; pasoGuion(dt); return; }
     if (modo === 'mochila') { updateMochila(); return; }
     if (modo === 'caracola') { updateCaracola(dt); return; }
+    if (modo === 'mapa') { updateMapa(); return; }
+    if (modo === 'libreta') { if (inp.p.a || inp.p.b) { modo = 'juego'; SFX.back(); } return; }
+    for (const h of huellas) h.t += dt; huellas = huellas.filter(h => h.t < 7);
     // caminar
     let mv = 0;
     if (inp.left) mv = -1; else if (inp.right) mv = 1;
@@ -524,7 +691,14 @@ SCENES.aventura = {
           else correr(function* () { if (s.guion) yield* s.guion(); yield IR(s.a, s.x, s.dir || (lado === 'izq' ? -1 : 1)); });
         }
       }
-    } else cata.anim = 'q';
+      if (esc.nieve && (!huellas.length || Math.abs(huellas[huellas.length - 1].x - cata.x) > 5)) huellas.push({ x: cata.x - 1, t: 0 });
+      cata.quieto = 0; cata.mira = 0;
+    } else {
+      cata.anim = 'q'; cata.quieto = (cata.quieto || 0) + dt;
+      const ciclo = (cata.quieto - 5) % 6;
+      cata.mira = cata.quieto > 5 && ciclo > 2 && ciclo < 3.5 ? -cata.dir : 0;   // si se queda quieta, mira para el otro lado
+    }
+    moverFila(dt);
     E.x = cata.x; E.dir = cata.dir;
     cerca = buscarCerca();
     if (inp.p.a || (inp.p.up && cerca)) { if (cerca) { SFX.move(); interactuar(cerca); } else correr(decir(esc.nada || ['No hay nada acá cerca.', 'Mmm... nada por acá.'])); return; }
@@ -533,7 +707,8 @@ SCENES.aventura = {
     if (inp.p.start) { guardarAv(); go('avTitulo'); return; }
     // Coco avisa si pasa un rato sin avanzar
     E.tAv = (E.tAv || 0) + dt;
-    if (F('intro') && E.tAv > 55) { E.tAv = 0; correr(pistaCoco(false)); }
+    const espera = E.cap === 2 ? 90 : 55;
+    if ((F('intro') || F('intro2')) && E.tAv > espera) { E.tAv = 0; correr(pistaCoco(false)); }
   },
   draw() {
     const bg = typeof esc.fondo === 'function' ? esc.fondo() : esc.fondo;
@@ -541,8 +716,10 @@ SCENES.aventura = {
     if (esc.dibujarFondo) esc.dibujarFondo();
     for (const c of cosasVisibles()) if (c.dibujar) c.dibujar(c);
     const lista = Object.values(ACT).concat([cata]).sort((a, b) => (a.capa || 0) - (b.capa || 0));
+    if (esc.nieve) for (const h of huellas) { ctx.fillStyle = `rgba(120,130,170,${Math.max(0, 0.35 - h.t * 0.05)})`; ctx.fillRect(Math.round(h.x), piso() - 1, 2, 1); }
     for (const a of lista) dibujarActor(a);
     if (esc.dibujarFrente) esc.dibujarFrente();
+    if (esc.nieva || (E.cap === 2 && F('fin2') && !esc.adentro)) dibujarNieve(F('fin2') ? 70 : 35);
     for (const f of fx) f.draw();
     if (!ocupado() && modo === 'juego') {
       for (const c of cosasVisibles()) if (Math.abs(xDe(c) - cata.x) < 70 && c !== cerca) {
@@ -559,6 +736,8 @@ SCENES.aventura = {
     if (cmd && cmd.draw) cmd.draw();
     if (modo === 'mochila') dibujarMochila();
     if (modo === 'caracola') dibujarCaracola();
+    if (modo === 'mapa') dibujarMapa();
+    if (modo === 'libreta') dibujarLibreta();
     if (fadeA > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeA})`; ctx.fillRect(0, 0, W, H); }
   }
 };
@@ -569,21 +748,25 @@ SCENES.vestidor = {
   filas() {
     const R = [{ k: 'pan', n: 'Pañuelo', ops: PANUELOS.map(p => p[0]) }];
     R.push({ k: 'rem', n: 'Remera', ops: E.acc.includes('remeras') ? REMERAS.map(p => p[0]) : ['Celeste'], nota: E.acc.includes('remeras') ? '' : 'Hay más en el baúl' });
-    for (const a of ['anteojos', 'estrellita', 'collar']) if (E.acc.includes(a)) R.push({ k: a, n: ACCS[a].n.split(' ')[0], ops: ['No', 'Sí'] });
-    const cab = ['mono', 'gorrito'].filter(a => E.acc.includes(a));
-    if (cab.length) R.push({ k: 'cabeza', n: 'Cabeza', ops: ['Nada'].concat(cab.map(a => a === 'mono' ? 'Moño' : 'Gorrito')), vals: [''].concat(cab) });
+    const CORTO = { mono: 'Moño', gorrito: 'Gorrito', orejeras: 'Orejeras', pompon: 'Pompón', collar: 'Collar', bufanda: 'Bufanda', estrellita: 'Estrellita', escarcha: 'Escarcha' };
+    if (E.acc.includes('anteojos')) R.push({ k: 'anteojos', n: 'Anteojos', ops: ['No', 'Sí'] });
+    for (const [k, n, lista] of [['mejilla', 'Cachete', ['estrellita', 'escarcha']], ['cabeza', 'Cabeza', ['mono', 'gorrito', 'orejeras', 'pompon']], ['cuello', 'Cuello', ['collar', 'bufanda']]]) {
+      const tiene = lista.filter(a => E.acc.includes(a));
+      if (tiene.length) R.push({ k, n, ops: ['Nada'].concat(tiene.map(a => CORTO[a])), vals: [''].concat(tiene) });
+    }
+    if (E.acc.includes('mitones')) R.push({ k: 'mitones', n: 'Mitones', ops: ['No', 'Sí'] });
     R.push({ k: 'listo', n: 'Listo', ops: [] });
     return R;
   },
   valor(r) {
     const v = E.ropa[r.k];
     if (r.k === 'pan' || r.k === 'rem') return v;
-    if (r.k === 'cabeza') return Math.max(0, r.vals.indexOf(v));
+    if (r.vals) return Math.max(0, r.vals.indexOf(v));
     return v ? 1 : 0;
   },
   poner(r, i) {
     if (r.k === 'pan' || r.k === 'rem') E.ropa[r.k] = i;
-    else if (r.k === 'cabeza') E.ropa.cabeza = r.vals[i];
+    else if (r.vals) E.ropa[r.k] = r.vals[i];
     else E.ropa[r.k] = i === 1;
     guardarAv();
   },
@@ -608,7 +791,7 @@ SCENES.vestidor = {
     drawText('VESTIDOR', 136, 8, '#ffd23f', 1, '#28180f');
     const R = this.filas();
     R.forEach((r, i) => {
-      const y = 24 + i * 17, sel = i === this.f;
+      const y = 20 + i * 15, sel = i === this.f;
       if (sel) { ctx.fillStyle = 'rgba(255,210,63,0.25)'; ctx.fillRect(132, y - 3, 184, 14); }
       drawText(r.n, 136, y, sel ? '#ffd23f' : '#fff');
       if (r.ops.length) {
@@ -624,32 +807,49 @@ SCENES.vestidor = {
     });
     // Cata chiquita con la ropa
     const cc = cataCuerpo(); ctx.drawImage(cc, (Math.floor(this.t * 4) % 2 + 1) * 16, 0, 16, 24, 290, 140, 16, 24);
-    const tot = E.acc.length;
-    drawText('Ropa: ' + tot + '/6', 136, 166, '#c8a070');
+    drawText('Ropa: ' + E.acc.length + '/' + TOTAL_ROPA, 136, 168, '#c8a070');
   }
 };
 
-// ---------- Título ----------
+// ---------- Título: elegir capítulo ----------
+const CAPITULOS = [{ n: 1, t: 'La Isla de Chocolate' }, { n: 2, t: 'La Isla de Helado' }];
 SCENES.avTitulo = {
-  enter() { this.sel = cargarAv() ? 1 : 0; this.t = 0; playSong('titulo'); },
-  ops() { return cargarAv() ? ['Nueva partida', 'Continuar'] : ['Nueva partida']; },
+  enter() { this.cap = (cargarAv(2) ? 1 : 0); this.sub = null; this.t = 0; playSong('titulo'); },
   update(dt) {
-    this.t += dt; const o = this.ops();
-    if (inp.p.up || inp.p.down) { this.sel = (this.sel + 1) % o.length; SFX.move(); }
-    if (inp.p.a || inp.p.start) {
-      audioInit(); SFX.ok();
-      if (o[this.sel] === 'Continuar') { E = Object.assign(nuevoEstado(), cargarAv()); }
-      else { E = nuevoEstado(); guardarAv(); }
-      go('aventura');
+    this.t += dt;
+    if (this.sub === null) {
+      if (inp.p.up || inp.p.down) { this.cap = (this.cap + 1) % CAPITULOS.length; SFX.move(); }
+      if (inp.p.a || inp.p.start) {
+        audioInit(); SFX.ok();
+        const n = CAPITULOS[this.cap].n;
+        if (cargarAv(n)) { this.sub = 0; } else this.empezar(n, false);
+      }
+    } else {
+      if (inp.p.up || inp.p.down) { this.sub = 1 - this.sub; SFX.move(); }
+      if (inp.p.b) { this.sub = null; SFX.back(); }
+      if (inp.p.a) { SFX.ok(); this.empezar(CAPITULOS[this.cap].n, this.sub === 0); }
     }
+  },
+  empezar(n, seguir) {
+    E = seguir ? Object.assign(nuevoEstado(n), cargarAv(n)) : nuevoEstado(n);
+    E.cap = n; usarCap(n); guardarAv(); go('aventura');
   },
   draw() {
     if (IMG.fondo_titulo) ctx.drawImage(IMG.fondo_titulo, 0, 0, W, H);
     drawTextCenter('La Marinera Cata 2', 160, 8, '#ffd23f', 2, '#28180f');
-    drawText('v1.5', W - 36, H - 10, '#ffffff', 1, '#28180f');
-    panel(70, 108, 180, 66, 'rgba(40,20,10,0.88)', '#ffd23f');
-    drawTextCenter('Capítulo 1', 160, 113, '#ffd23f');
-    drawTextCenter('La Isla de Chocolate', 160, 124, '#fff');
-    this.ops().forEach((o, i) => drawTextCenter((i === this.sel ? '> ' : '  ') + o + (i === this.sel ? ' <' : '  '), 160, 142 + i * 12, i === this.sel ? '#ffd23f' : '#c8a070'));
+    drawText('v1.6', W - 36, H - 10, '#ffffff', 1, '#28180f');
+    panel(50, 104, 220, 70, 'rgba(40,20,10,0.88)', '#ffd23f');
+    if (this.sub === null) {
+      CAPITULOS.forEach((c, i) => {
+        const sel = i === this.cap;
+        drawTextCenter((sel ? '> ' : '') + 'Capítulo ' + c.n + (sel ? ' <' : ''), 160, 112 + i * 28, sel ? '#ffd23f' : '#c8a070');
+        drawTextCenter(c.t, 160, 123 + i * 28, sel ? '#fff' : '#a08060');
+      });
+    } else {
+      const c = CAPITULOS[this.cap];
+      drawTextCenter('Capítulo ' + c.n + ': ' + c.t, 160, 112, '#ffd23f');
+      ['Continuar', 'Empezar de nuevo'].forEach((o, i) => drawTextCenter((i === this.sub ? '> ' : '  ') + o + (i === this.sub ? ' <' : '  '), 160, 134 + i * 13, i === this.sub ? '#ffd23f' : '#c8a070'));
+      drawTextCenter('B para volver', 160, 162, '#a08060');
+    }
   }
 };
