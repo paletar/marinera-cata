@@ -78,6 +78,7 @@ ESC.hcubierta = {
     yield D('chip', 'riendo', '¡Isla de Helado! ¡Por fin!');
     setF('intro2');
     yield CARTEL('El Estrella del Mar navega hacia la Isla de Helado...', 2.8);
+    yield VIDEO('llegada_helado');
     yield IR('hplaya', 40);
   },
   cosas: [],
@@ -199,15 +200,22 @@ ESC.hheladeria = {
 
 // ---------- LAGO DE LICUADO ----------
 let tempT = 0, lineaOn = false, bloqueT = 0;
+function* subirBloque() { yield CAMINA('cata', 228, 60); cata.dir = 1; SFX.bump(); yield SUBE('cata', 50, 140); cata.anim = 'q'; }
+function* bajarBloque() { SFX.bump(); yield SUBE('cata', 0, 140); }
+function* noLlegaBloque() {   // se sube, estira el brazo y no llega: le falta algo para agarrar
+  yield* subirBloque();
+  yield D('cata', 'sorprendido', '¡Estiro el brazo... y no llego! El pingüinito está muy lejos.');
+  yield D('cata', 'contento', 'Necesito algo largo para agarrar el pedazo de hielo.');
+  yield* bajarBloque();
+}
 function* pescar() {
-  yield CAMINA('cata', 228, 60);
-  cata.y = 46; SFX.bump();
-  yield D('cata', 'contento', '¡Me subo al bloque y allá va la caña!');
+  yield* subirBloque();
+  yield D('cata', 'contento', '¡Desde acá sí! Allá va la caña.');
   lineaOn = true;
   yield { update(dt) { tempT = Math.min(1, tempT + dt / 1.8); return tempT >= 1; } };
   lineaOn = false; setF('p2');
-  ACT.p2 = mkAct({ id: 'p2', spr: 'pingu', x: 222, y: 40, bufanda: BUFANDAS.p2, dir: -1 });
-  cata.y = 0; yield SUBE('p2', 0, 60);
+  ACT.p2 = mkAct({ id: 'p2', spr: 'pingu', x: 214, y: 50, bufanda: BUFANDAS.p2, dir: -1 });
+  yield* bajarBloque(); yield SUBE('p2', 0, 80);
   yield D('pingu', '', '¡Me pescaste! ¡Gracias, Cata!');
   yield D('pingu', '', 'Pensé que me iba a quedar flotando hasta derretirme.');
   sumarPingu('p2'); ACT.p2.sigue = true; ACT.p2.capa = -1;
@@ -236,7 +244,7 @@ ESC.hlago = {
   },
   cosas: [
     { id: 'tempano', n: 'Pedazo de hielo', x: 263, y: 58, w: 30, si: () => !F('p2'),
-      a: 'Hay un pingüinito arriba del hielo. ¡Está lejísimos!',
+      a: () => F('muelle') ? noLlegaBloque() : 'Hay un pingüinito arriba del hielo. ¡Está lejísimos!',
       usar: { cana: function* () { if (!F('muelle')) yield* noLlega(); else yield* pescar(); } },
       llamar: {
         iony: function* () {
@@ -258,7 +266,7 @@ ESC.hlago = {
         yield D('cata', 'sorprendido', '¡Quedó flotando en el lago como un muelle! Me puedo subir.');
       } } },
     { id: 'muelle', n: 'Bloque en el agua', x: 228, y: 98, si: () => F('muelle') && !F('p2'),
-      a: 'Si me subo al bloque, quedo más cerca del pingüinito.',
+      a: () => tiene('cana') ? pescar() : noLlegaBloque(),
       usar: { cana: pescar } },
   ],
 };
@@ -339,6 +347,10 @@ ESC.hmolinos = {
     molino(1, 'g', 61, 44, 'Molino amarillo', '¡Hace un sonido de gaviota!'),
     molino(2, 'd', 181, 60, 'Molino violeta', '¡Este suena como un delfín!'),
     molino(3, 'g', 267, 58, 'Molino amarillo', '¡Otra gaviota!'),
+    { id: 'trineo', n: 'Trineo', x: 122, y: 150, si: () => F('viento'),
+      dibujar: () => { ctx.fillStyle = '#b5652e'; ctx.fillRect(110, 152, 24, 6); ctx.fillStyle = '#7a3c18'; ctx.fillRect(110, 157, 24, 2);
+        ctx.fillStyle = '#c8ccd8'; ctx.fillRect(108, 159, 28, 1); ctx.fillRect(133, 154, 2, 5); },
+      a: () => bajarEnTrineo(false) },
   ],
 };
 
@@ -398,6 +410,7 @@ ESC.hfuerte = {
 function* finalCap2() {
   setF('fin2'); fxLuz();
   for (let i = 0; i < 3; i++) { noise(now(), 0.6, 0.08, 400); yield ESPERA(0.5); }
+  yield VIDEO('vuelve_frio');
   yield D('cata', 'riendo', '¡El molino grande sopla! ¡Vuelve el frío!');
   if (ACT.glaciar) ACT.glaciar.anim = 'riendo';
   yield D('glaciar', 'riendo', '¡La isla se congela otra vez! ¡Ja, ja!');
@@ -408,10 +421,11 @@ function* finalCap2() {
   yield D('glaciar', 'contento', 'Tomá, marinera: el segundo fragmento de la brújula.');
   sacar('brujula'); dar('brujula2'); yield PREMIO('brujula2');
   yield D('glaciar', 'contento', 'Y volvé cuando quieras. ¡Me debés una revancha de rimas!');
+  yield VIDEO('festejo');
   yield CARTEL('Fin del Capítulo 2', 3);
   yield CARTEL(`Ropa encontrada: ${E.acc.length} de ${TOTAL_ROPA}. ¡Probátela en el espejo del barco!`, 4);
   E.esc = 'hcamarote'; E.x = 150; guardarAv();
-  go('avTitulo');
+  go('avMapa');
 }
 function faltaParaFinal() {
   if (!F('viento')) return 'Los 3 molinitos tienen que soplar primero. Están pasando el bosque.';
@@ -591,6 +605,15 @@ function* aprenderViento() {
   for (let i = 0; i < 3; i++) { noise(now(), 0.7, 0.06, 600); yield ESPERA(0.4); }
   yield D('cata', 'riendo', '¡Los molinos giran! ¡Sopla viento frío!');
   yield D('cata', 'contento', 'Aprendí una melodía nueva: ¡Viento!');
+  yield* bajarEnTrineo(true);
+}
+function* bajarEnTrineo(primera) {
+  if (primera) {
+    yield D('cata', 'sorprendido', '¡Desde acá arriba se ve la playa! ¡Y hay un trineo!');
+    yield D('cata', 'riendo', '¡Bajemos en trineo!');
+  } else yield D('cata', 'riendo', '¡Otra bajada en trineo!');
+  yield D('narrador', '', 'Esquivá con la palanca para los costados y saltá con A. ¡Juntá copitos de nieve!');
+  go('trineo'); yield ESPERA(1);
 }
 const CAP2_TOCAR = (m, real) => {
   const e = E.esc;

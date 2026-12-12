@@ -5,19 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="assets/icono192.png">
 <meta name="theme-color" content="#000000">
-<title>La Marinera Cata 2</title>
+<title>La Marinera Cata 2 · Aventura</title>
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+  #vid{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none;z-index:5}
+  #vidAyuda{position:fixed;right:2vw;bottom:2vh;z-index:6;display:none;font:bold 2.2vh sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:.6vh 1.2vw;border-radius:1vh;transition:opacity 1s}
 </style>
 </head>
 <body>
+<video id="vid" playsinline preload="auto"></video><div id="vidAyuda">A: saltar</div>
 <div id="wrap"><canvas id="c" width="320" height="180" aria-label="La Marinera Cata: aventura"></canvas></div>
-<script src="js/motor.js?v=1796786854"></script>
-<script src="js/aventura.js?v=1796786854"></script>
-<script src="js/cap1.js?v=1796786854"></script>
-<script src="js/cap2.js?v=1796786854"></script>
-<script src="js/main.js?v=1796786854"></script>
+<script src="js/motor.js?v=1797055057"></script>
+<script src="js/aventura.js?v=1797055057"></script>
+<script src="js/video.js?v=1797055057"></script>
+<script src="js/cap1.js?v=1797055057"></script>
+<script src="js/cap2.js?v=1797055057"></script>
+<script src="js/trineo.js?v=1797055057"></script>
+<script src="js/cap3.js?v=1797055057"></script>
+<script src="js/laberinto.js?v=1797055057"></script>
+<script src="js/main.js?v=1797055057"></script>
 </body>
 </html>

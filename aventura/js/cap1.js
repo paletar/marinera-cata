@@ -73,6 +73,7 @@ function* darMapa() {
   yield CAMINA('papa', cata.x + (cata.x < 150 ? 26 : -26), 50);
   ACT.papa.dir = cata.x < ACT.papa.x ? -1 : 1; cata.dir = -ACT.papa.dir;
   yield D('papa', 'contento', '¡Esperá, Cata! Antes de zarpar, tengo algo para vos.');
+  yield VIDEO('caracola_papa');
   ACT.papa.anim = 'da';
   yield D('papa', 'contento', 'Tomá, Cata. Esta caracola es mágica y te va a ayudar de muchas maneras. Cuando la toques, el mar te va a escuchar.');
   dar('caracola'); setF('caracola');
@@ -105,10 +106,11 @@ ESC.cubierta = {
       fxGaviotas();
       yield D('cata', 'riendo', '¡La mejor aventura de todas!');
       setF('fiesta');
+      yield VIDEO('festejo');
       yield CARTEL('Fin del Capítulo 1', 3);
       yield CARTEL(`Ropa encontrada: ${E.acc.length} de 6. ¡Probátela en el espejo del camarote!`, 4);
       E.esc = 'camarote'; E.x = 150; guardarAv();
-      go('avTitulo');
+      go('avMapa');
       return;
     }
     if (F('intro')) return;
@@ -177,6 +179,7 @@ ESC.playa = {
   salidas: { izq: { a: 'camarote', x: 92, dir: 1 }, der: { a: 'selva', x: 14, si: () => F('noche1'), no: 'Primero junto el chocolate para la torta.' } },
   entrar: function* () {
     if (F('llego')) return;
+    yield VIDEO('llegada_chocolate');
     yield ESPERA(0.4);
     yield D('cata', 'riendo', '¡Tierra a la vista! ¡A juntar chocolate para la torta!');
     yield D('narrador', '', 'Con B abrís la mochila: ahí están tus cosas y tu tripulación.');
@@ -503,7 +506,8 @@ ESC.puerta1 = {
 let cascadaT = 0;
 function* cascada() {
   setF('cascada'); cascadaT = 0;
-  yield ESPERA(2.4);
+  yield VIDEO('pared_chocolate');
+  yield ESPERA(0.8);
   yield D('cata', 'riendo', '¡La pared se derrite y llena los barriles!');
   yield D('doncacao', 'contento', '¡Bravo! Llévense todo el chocolate que quieran.');
   yield D('doncacao', 'contento', 'Y tomá esto: el primer fragmento de la brújula. Hay 9 más en otras islas.');

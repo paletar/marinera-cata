@@ -6,7 +6,7 @@
 
 // ---------- Estado y guardado ----------
 let E = null;
-const avKey = cap => cap === 2 ? 'cata.aventura2' : 'cata.aventura';
+const avKey = cap => cap > 1 ? 'cata.aventura' + cap : 'cata.aventura';
 function ropaNormal(r) {   // pasa la ropa de partidas viejas al formato nuevo
   r = Object.assign({ pan: 0, rem: 0, anteojos: false, cabeza: '', cuello: '', mejilla: '', mitones: false }, r || {});
   if (r.collar === true) r.cuello = 'collar';
@@ -22,6 +22,11 @@ function nuevoEstado(cap = 1) {
     Object.assign(e, { esc: 'hcubierta', x: 60, mel: ['luz', 'derretir'], items: ['caracola', 'brujula'], f: { caracola: true, zarpo: true } });
     if (c1) { e.acc = (c1.acc || []).slice(); e.ropa = ropaNormal(c1.ropa); }
   }
+  if (cap === 3) {   // arranca con lo que trae del capítulo 2 (o del 1)
+    const c2 = cargarAv(2) || cargarAv(1);
+    Object.assign(e, { esc: 'acubierta', x: 60, mel: ['luz', 'derretir', 'viento'], items: ['caracola', 'brujula2', 'libreta'], f: { caracola: true, zarpo: true } });
+    if (c2) { e.acc = (c2.acc || []).slice(); e.ropa = ropaNormal(c2.ropa); }
+  }
   return e;
 }
 function guardarAv() { try { localStorage.setItem(avKey(E.cap || 1), JSON.stringify(E)); } catch (e) {} }
@@ -29,7 +34,8 @@ function cargarAv(cap = 1) {
   try { const e = JSON.parse(localStorage.getItem(avKey(cap)) || 'null'); if (e) { e.cap = cap; e.ropa = ropaNormal(e.ropa); } return e; } catch (e) { return null; }
 }
 const CAPS = {};
-function usarCap(n) { const c = CAPS[n]; PISTA = c.PISTA; TOCAR = c.TOCAR; TRIPU_NO = c.TRIPU_NO || null; LLAMAR_GLOBAL = c.LLAMAR || {}; LIBRETA = c.LIBRETA || (() => []); LUGARES = c.LUGARES || []; }
+function usarCap(n) { const c = CAPS[n]; PISTA = c.PISTA; TOCAR = c.TOCAR; TRIPU_NO = c.TRIPU_NO || null; LLAMAR_GLOBAL = c.LLAMAR || {}; LIBRETA = c.LIBRETA || (() => []); LUGARES = c.LUGARES || []; COLOR_MODO = c.COLOR_MODO || null; PINTAR = c.PINTAR || null; TOTAL_ROPA = c.TOTAL || 11; MAPA_IMG = c.MAPA || 'mapa_helado'; }
+let MAPA_IMG = 'mapa_helado';
 let LLAMAR_GLOBAL = {};
 const tiene = id => E.items.includes(id);
 function dar(id) { if (!tiene(id)) E.items.push(id); E.tAv = 0; guardarAv(); }
@@ -69,7 +75,7 @@ const ACCS = {
   bufanda: { n: 'Bufanda rayada' }, orejeras: { n: 'Orejeras de pingüino' }, pompon: { n: 'Gorro de pompón' },
   mitones: { n: 'Mitones' }, escarcha: { n: 'Escarcha en el cachete' }
 };
-const TOTAL_ROPA = 11;
+let TOTAL_ROPA = 11;
 function dibujarIcono(id, x, y, k = 1) {
   const it = ITEMS[id] || {};
   for (const n of (it.icono || [id])) {
@@ -175,9 +181,9 @@ function ganarAcc(id) {
   const r = E.ropa;
   if (id === 'anteojos') r.anteojos = true;
   if (id === 'mitones') r.mitones = true;
-  if (id === 'collar' || id === 'bufanda') r.cuello = id;
-  if (id === 'estrellita' || id === 'escarcha') r.mejilla = id;
-  if (['mono', 'gorrito', 'orejeras', 'pompon'].includes(id)) r.cabeza = id;
+  if (['collar', 'bufanda', 'arcoiris'].includes(id)) r.cuello = id;
+  if (['estrellita', 'escarcha', 'pintura'].includes(id)) r.mejilla = id;
+  if (['mono', 'gorrito', 'orejeras', 'pompon', 'boina'].includes(id)) r.cabeza = id;
   guardarAv();
 }
 
@@ -399,6 +405,22 @@ function fxGaviotas() {
 }
 function fxLuz() { efecto({ dur: 1.2, draw() { ctx.fillStyle = `rgba(255,250,200,${Math.max(0, 0.8 - this.t * 0.7)})`; ctx.fillRect(0, 0, W, H); } }); }
 
+// ---------- Carteles en los bordes: hacia dónde lleva cada lado ----------
+const NOMBRE_ESC = { playa: 'Playa', camarote: 'Barco', selva: 'Selva', cueva: 'Cueva', lago: 'Lago', corazon: 'Vertiente', puerta1: 'Puerta gigante', fabrica: 'Fábrica',
+  hplaya: 'Playa', hheladeria: 'Heladería', hlago: 'Lago', hbosque: 'Bosque', hmolinos: 'Molinos', hfuerte: 'Fuerte', hmolinog: 'Molino grande', hcamarote: 'Barco' };
+function dibujarFlechas() {
+  const sal = esc.salidas || {};
+  for (const lado of ['izq', 'der']) {
+    const s = sal[lado]; if (!s || !NOMBRE_ESC[s.a]) continue;
+    const txt = lado === 'izq' ? '< ' + NOMBRE_ESC[s.a] : NOMBRE_ESC[s.a] + ' >';
+    const w = textWidth(txt) + 6, x = lado === 'izq' ? 2 : W - w - 2, y = H - 14;
+    const cerca = lado === 'izq' ? cata.x < 70 : cata.x > W - 70;
+    ctx.globalAlpha = cerca ? 1 : 0.55;
+    panel(x, y, w, 11, 'rgba(40,24,15,0.8)', '#ffd23f'); drawText(txt, x + 3, y + 2, '#fff');
+    ctx.globalAlpha = 1;
+  }
+}
+
 // ---------- Interacción ----------
 function cosasVisibles() { return (esc.cosas || []).filter(c => !c.si || c.si()); }
 function xDe(c) { return c.act && ACT[c.act] ? ACT[c.act].x : c.x; }
@@ -460,10 +482,34 @@ function pistaCoco(pedida) {
 
 // ---------- Caracola ----------
 let car = null;
-function abrirCaracola() {
+function abrirCaracola(forzarColor) {
   if (!F('caracola')) { correr(decir('Todavía no tengo nada para tocar.')); return; }
-  car = { notas: [], t: 0, fin: 0 }; modo = 'caracola';
+  car = { notas: [], t: 0, fin: 0, color: forzarColor || (COLOR_MODO && COLOR_MODO()) || null, pausa: 0 }; modo = 'caracola';
   bajarMusica();
+}
+// ---------- Colores de la caracola (capítulo 3: en la Isla Arcoíris las notas pintan) ----------
+let COLOR_MODO = null, PINTAR = null;
+const COLOR_NOTA = { c: 'rojo', g: 'amarillo', b: 'azul', d: 'blanco' };
+const COLORES = {
+  rojo: '#e8463a', amarillo: '#ffd23f', azul: '#3f6fe0', blanco: '#ffffff', violeta: '#9a4fd0', verde: '#4fb04a', naranja: '#f39a2e',
+  rosa: '#f7a0c0', celeste: '#8fd4f5', crema: '#fff0a8', verdeclaro: '#a8e890', lila: '#c9a8f0', durazno: '#ffc49a', negro: '#26222e' };
+const NOMBRE_COLOR = { crema: 'amarillo clarito', verdeclaro: 'verde claro' };
+const nombreColor = c => NOMBRE_COLOR[c] || c;
+const MEZCLAS = { 'azul+rojo': 'violeta', 'amarillo+azul': 'verde', 'amarillo+rojo': 'naranja', 'blanco+rojo': 'rosa', 'azul+blanco': 'celeste',
+  'amarillo+blanco': 'crema', 'amarillo+azul+blanco': 'verdeclaro', 'azul+blanco+rojo': 'lila', 'amarillo+blanco+rojo': 'durazno', 'amarillo+azul+rojo': 'negro' };
+function mezclar(notas) {
+  const set = [...new Set(notas.map(n => COLOR_NOTA[n]))].sort();
+  return set.length === 1 ? set[0] : (MEZCLAS[set.join('+')] || null);
+}
+function partesDe(color) {   // al revés: de qué colores está hecho
+  if (['rojo', 'amarillo', 'azul', 'blanco'].includes(color)) return [color];
+  const k = Object.keys(MEZCLAS).find(k => MEZCLAS[k] === color); return k ? k.split('+') : [];
+}
+function pintarCon(color, blanco) {
+  if (!color) return (function* () { yield D('cata', 'contento', 'Mmm... esa mezcla no dio ningún color lindo.'); })();
+  const r = PINTAR && PINTAR(color, blanco);
+  if (r) return r;
+  return (function* () { yield D('cata', 'contento', `¡Salió ${nombreColor(color)}! Pero acá no hay nada para pintar.`); })();
 }
 function cerrarCaracola() { modo = 'juego'; car = null; subirMusica(); }
 function melodiaDe(notas) {
@@ -472,6 +518,7 @@ function melodiaDe(notas) {
 }
 function updateCaracola(dt) {
   car.t += dt;
+  if (car.color) return updateCaracolaColor(dt);
   if (car.fin) { car.fin -= dt; if (car.fin <= 0) { const m = melodiaDe(car.notas); cerrarCaracola(); correr(tocarMelodia(m)); } return; }
   if (inp.p.b || inp.p.y) { cerrarCaracola(); return; }
   for (const d of ['up', 'down', 'left', 'right']) if (inp.p[d]) {
@@ -484,6 +531,21 @@ function updateCaracola(dt) {
   }
   if (car.tn) car.tn = Math.max(0, car.tn - dt);
 }
+function updateCaracolaColor(dt) {
+  if (car.fin) { car.fin -= dt; if (car.fin <= 0) { const c = car.mezcla, bl = car.color; cerrarCaracola(); correr(pintarCon(c, bl)); } return; }
+  if (inp.p.b || inp.p.y) { cerrarCaracola(); return; }
+  for (const d of ['up', 'down', 'left', 'right']) if (inp.p[d] && car.notas.length < 3) {
+    const k = DIR_NOTA[d]; car.notas.push(k); car.ult = k; car.tn = 0.3; car.pausa = 0; tocarNota(k);
+    break;
+  }
+  if (car.tn) car.tn = Math.max(0, car.tn - dt);
+  if (car.notas.length) car.pausa += dt;
+  // después de una pausita (o con A) sale el color
+  if (car.notas.length && (car.pausa > 1.1 || inp.p.a || (car.notas.length === 3 && car.pausa > 0.5))) {
+    car.mezcla = mezclar(car.notas); car.fin = 1.3;
+    [0, 4, 7].forEach((st, i) => tone(NOTE('C5') * Math.pow(2, st / 12), now() + i * 0.07, 0.25, 'triangle', 0.07));
+  }
+}
 let TOCAR = null;   // el capítulo decide qué pasa con cada melodía
 function tocarMelodia(m) {
   const sabe = m && (E.mel.includes(m) || m === 'gaviotas');
@@ -495,7 +557,34 @@ function tocarMelodia(m) {
   if (sabe && m === 'derretir') return (function* () { yield D('cata', 'contento', 'Mmm, acá no hay nada para derretir.'); })();
   return (function* () { yield D('cata', 'contento', ['Linda música... pero no pasó nada.', 'Tralalá. Nada.', 'Suena lindo. ¿Será una melodía mágica?'][Math.floor(Math.random() * 3)]); })();
 }
+function dibujarCaracolaColor() {
+  ctx.fillStyle = 'rgba(0,10,30,0.55)'; ctx.fillRect(0, 0, W, H);
+  const cx = 160, cy = 64;
+  const pos = { g: [cx, cy - 34], b: [cx, cy + 34], d: [cx - 40, cy], c: [cx + 40, cy] };
+  for (const k in pos) {
+    const [x, y] = pos[k], on = car.ult === k && car.tn > 0;
+    ctx.fillStyle = '#28180f'; ctx.beginPath(); ctx.arc(x, y, on ? 18 : 15, 0, 7); ctx.fill();
+    ctx.fillStyle = COLORES[COLOR_NOTA[k]]; ctx.beginPath(); ctx.arc(x, y, on ? 16 : 13, 0, 7); ctx.fill();
+    dibujarNota(k, x - 6, y - 6, 1);
+  }
+  ctx.drawImage(IMG.iconos, 12, 0, 12, 12, cx - 12, cy - 12, 24, 24);
+  // las manchas que se juntan
+  const n = car.notas.length, t = car.fin ? Math.min(1, (1.3 - car.fin) / 0.6) : 0;
+  car.notas.forEach((k, i) => {
+    const x0 = 160 + (i - (n - 1) / 2) * 30, x = x0 + (160 - x0) * t;
+    ctx.globalAlpha = 1 - t * 0.6; ctx.fillStyle = COLORES[COLOR_NOTA[k]];
+    ctx.beginPath(); ctx.arc(x, 130, 9, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  });
+  if (car.fin && car.mezcla) {
+    const r = 4 + t * 9; ctx.fillStyle = '#28180f'; ctx.beginPath(); ctx.arc(160, 130, r + 2, 0, 7); ctx.fill();
+    ctx.fillStyle = COLORES[car.mezcla]; ctx.beginPath(); ctx.arc(160, 130, r, 0, 7); ctx.fill();
+    if (t >= 1) drawTextCenter('¡' + nombreColor(car.mezcla) + '!', 160, 146, '#fff', 1, '#28180f');
+  }
+  if (!car.fin) drawTextCenter(n ? 'Otra nota, o esperá...' : 'Pintá: tocá 1, 2 o 3 notas', 160, 148, '#cfe0ff');
+  drawTextCenter('B para salir', 160, 164, '#8fa0c8');
+}
 function dibujarCaracola() {
+  if (car.color) return dibujarCaracolaColor();
   ctx.fillStyle = 'rgba(0,10,30,0.55)'; ctx.fillRect(0, 0, W, H);
   const cx = 160, cy = 64;
   const pos = { g: [cx, cy - 34], b: [cx, cy + 34], d: [cx - 40, cy], c: [cx + 40, cy] };
@@ -538,7 +627,7 @@ function updateMapa() {
   }
 }
 function dibujarMapa() {
-  if (IMG.mapa_helado) ctx.drawImage(IMG.mapa_helado, 0, 0);
+  if (IMG[MAPA_IMG]) ctx.drawImage(IMG[MAPA_IMG], 0, 0, W, H);
   const vis = LUGARES.filter(l => E.visit[l.esc]);
   vis.forEach((l, i) => {
     const sel = i === mapaSel, aca = l.esc === E.esc;
@@ -704,7 +793,7 @@ SCENES.aventura = {
     if (inp.p.a || (inp.p.up && cerca)) { if (cerca) { SFX.move(); interactuar(cerca); } else correr(decir(esc.nada || ['No hay nada acá cerca.', 'Mmm... nada por acá.'])); return; }
     if (inp.p.b) { abrirMochila(); return; }
     if (inp.p.y) { abrirCaracola(); return; }
-    if (inp.p.start) { guardarAv(); go('avTitulo'); return; }
+    if (inp.p.start) { guardarAv(); go('avMapa'); return; }
     // Coco avisa si pasa un rato sin avanzar
     E.tAv = (E.tAv || 0) + dt;
     const espera = E.cap === 2 ? 90 : 55;
@@ -733,6 +822,7 @@ SCENES.aventura = {
         panel(lx, y - 17, tw + 6, 11, 'rgba(20,12,6,0.8)', '#ffd23f'); drawText(cerca.n, lx + 3, y - 15, '#fff');
       }
     }
+    if (!ocupado() && modo === 'juego') dibujarFlechas();
     if (cmd && cmd.draw) cmd.draw();
     if (modo === 'mochila') dibujarMochila();
     if (modo === 'caracola') dibujarCaracola();
@@ -750,7 +840,7 @@ SCENES.vestidor = {
     R.push({ k: 'rem', n: 'Remera', ops: E.acc.includes('remeras') ? REMERAS.map(p => p[0]) : ['Celeste'], nota: E.acc.includes('remeras') ? '' : 'Hay más en el baúl' });
     const CORTO = { mono: 'Moño', gorrito: 'Gorrito', orejeras: 'Orejeras', pompon: 'Pompón', collar: 'Collar', bufanda: 'Bufanda', estrellita: 'Estrellita', escarcha: 'Escarcha' };
     if (E.acc.includes('anteojos')) R.push({ k: 'anteojos', n: 'Anteojos', ops: ['No', 'Sí'] });
-    for (const [k, n, lista] of [['mejilla', 'Cachete', ['estrellita', 'escarcha']], ['cabeza', 'Cabeza', ['mono', 'gorrito', 'orejeras', 'pompon']], ['cuello', 'Cuello', ['collar', 'bufanda']]]) {
+    for (const [k, n, lista] of [['mejilla', 'Cachete', ['estrellita', 'escarcha', 'pintura']], ['cabeza', 'Cabeza', ['mono', 'gorrito', 'orejeras', 'pompon', 'boina']], ['cuello', 'Cuello', ['collar', 'bufanda', 'arcoiris']]]) {
       const tiene = lista.filter(a => E.acc.includes(a));
       if (tiene.length) R.push({ k, n, ops: ['Nada'].concat(tiene.map(a => CORTO[a])), vals: [''].concat(tiene) });
     }
@@ -812,22 +902,53 @@ SCENES.vestidor = {
 };
 
 // ---------- Título: elegir capítulo ----------
-const CAPITULOS = [{ n: 1, t: 'La Isla de Chocolate' }, { n: 2, t: 'La Isla de Helado' }];
+const CAPITULOS = [{ n: 1, t: 'La Isla de Chocolate' }, { n: 2, t: 'La Isla de Helado' }, { n: 3, t: 'La Isla Arcoíris' }];
+const VERSION = 'v1.7';
 SCENES.avTitulo = {
-  enter() { this.cap = (cargarAv(2) ? 1 : 0); this.sub = null; this.t = 0; playSong('titulo'); },
+  enter() { this.t = 0; playSong('titulo'); },
   update(dt) {
     this.t += dt;
+    if ((inp.p.a || inp.p.start) && this.t > 0.3) { audioInit(); SFX.ok(); go('avMapa'); }
+  },
+  draw() {
+    if (IMG.fondo_titulo) ctx.drawImage(IMG.fondo_titulo, 0, 0, W, H);
+    drawTextCenter('La Marinera Cata 2', 160, 8, '#ffd23f', 2, '#28180f');
+    drawText(VERSION, W - 36, H - 10, '#ffffff', 1, '#28180f');
+    if (Math.floor(this.t * 2) % 2 === 0) { panel(90, 140, 140, 18, 'rgba(40,20,10,0.88)', '#ffd23f'); drawTextCenter('Apretá A para jugar', 160, 145, '#ffd23f'); }
+  }
+};
+// ---------- Elegir capítulo en el mapa del océano (el del primer juego) ----------
+const ISLAS_MAPA = [
+  { n: 'Isla de Chocolate', x: 62, y: 52, cap: 1 }, { n: 'Isla de Helado', x: 143, y: 55, cap: 2 }, { n: 'Isla Arcoíris', x: 213, y: 55, cap: 3 },
+  { n: 'Isla de los Dinosaurios', x: 50, y: 97 }, { n: 'Isla de los Globos', x: 193, y: 97 }, { n: 'Isla de las Estrellas', x: 128, y: 103 },
+  { n: 'Isla Musical', x: 70, y: 147 }, { n: 'Isla Tortuga', x: 140, y: 150 }, { n: 'Isla de Cristal', x: 273, y: 100 },
+  { n: 'Isla de las Nubes', x: 222, y: 150 }];
+const capListo = is => !!is.cap && !!CAPS[is.cap];
+let mapaIsla = 0;
+SCENES.avMapa = {
+  enter() {
+    this.t = 0; this.sub = null; playSong('titulo');
+    // arranca en el último capítulo que tiene partida guardada
+    for (let i = 0; i < ISLAS_MAPA.length; i++) if (capListo(ISLAS_MAPA[i]) && cargarAv(ISLAS_MAPA[i].cap)) mapaIsla = i;
+    const is = ISLAS_MAPA[mapaIsla]; this.bx = is.x + 16; this.by = is.y - 4;
+  },
+  update(dt) {
+    this.t += dt;
+    const is = ISLAS_MAPA[mapaIsla];
+    this.bx += (is.x + 16 - this.bx) * Math.min(1, dt * 6); this.by += (is.y - 4 - this.by) * Math.min(1, dt * 6);
     if (this.sub === null) {
-      if (inp.p.up || inp.p.down) { this.cap = (this.cap + 1) % CAPITULOS.length; SFX.move(); }
-      if (inp.p.a || inp.p.start) {
-        audioInit(); SFX.ok();
-        const n = CAPITULOS[this.cap].n;
-        if (cargarAv(n)) { this.sub = 0; } else this.empezar(n, false);
+      if (inp.p.right || inp.p.down) { mapaIsla = (mapaIsla + 1) % ISLAS_MAPA.length; SFX.move(); }
+      if (inp.p.left || inp.p.up) { mapaIsla = (mapaIsla + ISLAS_MAPA.length - 1) % ISLAS_MAPA.length; SFX.move(); }
+      if ((inp.p.a || inp.p.start) && this.t > 0.3) {
+        if (!capListo(is)) { SFX.back(); return; }
+        SFX.ok();
+        if (cargarAv(is.cap)) this.sub = 0; else this.empezar(is.cap, false);
       }
+      if (inp.p.b) { SFX.back(); go('avTitulo'); }
     } else {
       if (inp.p.up || inp.p.down) { this.sub = 1 - this.sub; SFX.move(); }
       if (inp.p.b) { this.sub = null; SFX.back(); }
-      if (inp.p.a) { SFX.ok(); this.empezar(CAPITULOS[this.cap].n, this.sub === 0); }
+      if (inp.p.a) { SFX.ok(); this.empezar(is.cap, this.sub === 0); }
     }
   },
   empezar(n, seguir) {
@@ -835,21 +956,30 @@ SCENES.avTitulo = {
     E.cap = n; usarCap(n); guardarAv(); go('aventura');
   },
   draw() {
-    if (IMG.fondo_titulo) ctx.drawImage(IMG.fondo_titulo, 0, 0, W, H);
-    drawTextCenter('La Marinera Cata 2', 160, 8, '#ffd23f', 2, '#28180f');
-    drawText('v1.6', W - 36, H - 10, '#ffffff', 1, '#28180f');
-    panel(50, 104, 220, 70, 'rgba(40,20,10,0.88)', '#ffd23f');
+    ctx.drawImage(IMG.mapa_oceano, 0, 0);
+    ISLAS_MAPA.forEach(is => {
+      if (!capListo(is)) {
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#2a2030'; ctx.fillRect(is.x - 22, is.y - 18, 44, 34); ctx.globalAlpha = 1;
+        ctx.drawImage(IMG.candado, is.x - 4, is.y - 4);
+      }
+    });
+    const is = ISLAS_MAPA[mapaIsla], p = Math.floor(T * 3) % 2;
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillRect(is.x - 24 - p, is.y - 20 - p, 4, 1); ctx.fillRect(is.x - 24 - p, is.y - 20 - p, 1, 4);
+    ctx.fillRect(is.x + 21 + p, is.y - 20 - p, 4, 1); ctx.fillRect(is.x + 24 + p, is.y - 20 - p, 1, 4);
+    ctx.fillRect(is.x - 24 - p, is.y + 18 + p, 4, 1); ctx.fillRect(is.x - 24 - p, is.y + 15 + p, 1, 4);
+    ctx.fillRect(is.x + 21 + p, is.y + 18 + p, 4, 1); ctx.fillRect(is.x + 24 + p, is.y + 15 + p, 1, 4);
+    ctx.drawImage(IMG.barquito, Math.round(this.bx), Math.round(this.by + Math.sin(T * 3) * 1.5));
     if (this.sub === null) {
-      CAPITULOS.forEach((c, i) => {
-        const sel = i === this.cap;
-        drawTextCenter((sel ? '> ' : '') + 'Capítulo ' + c.n + (sel ? ' <' : ''), 160, 112 + i * 28, sel ? '#ffd23f' : '#c8a070');
-        drawTextCenter(c.t, 160, 123 + i * 28, sel ? '#fff' : '#a08060');
-      });
+      panel(60, 148, 200, 31, 'rgba(40,20,10,0.9)', '#ffd23f');
+      drawTextCenter(is.n, 160, 152, '#ffd23f');
+      drawTextCenter(capListo(is) ? 'Capítulo ' + is.cap + ' - A: zarpar' : '¡Muy pronto!', 160, 165, capListo(is) ? '#9dffa0' : '#ffb0b0');
     } else {
-      const c = CAPITULOS[this.cap];
-      drawTextCenter('Capítulo ' + c.n + ': ' + c.t, 160, 112, '#ffd23f');
-      ['Continuar', 'Empezar de nuevo'].forEach((o, i) => drawTextCenter((i === this.sub ? '> ' : '  ') + o + (i === this.sub ? ' <' : '  '), 160, 134 + i * 13, i === this.sub ? '#ffd23f' : '#c8a070'));
-      drawTextCenter('B para volver', 160, 162, '#a08060');
+      panel(60, 112, 200, 64, 'rgba(40,20,10,0.92)', '#ffd23f');
+      drawTextCenter(is.n, 160, 118, '#ffd23f');
+      ['Continuar', 'Empezar de nuevo'].forEach((o, i) => drawTextCenter((i === this.sub ? '> ' : '  ') + o + (i === this.sub ? ' <' : '  '), 160, 136 + i * 13, i === this.sub ? '#ffd23f' : '#c8a070'));
+      drawTextCenter('B para volver', 160, 165, '#a08060');
     }
+    drawText(VERSION, W - 30, 2, '#ffffff', 1, '#0a2040');
   }
 };
