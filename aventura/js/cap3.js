@@ -12,7 +12,8 @@ Object.assign(ITEMS, {
   canasta:  { n: 'Canasta de mimbre', d: 'Una canasta de pan, vacía. Entro yo adentro.' },
   soga:     { n: 'Soga', d: 'Una soga larga y fuerte, del pozo.' },
 });
-Object.assign(ACCS, { pintura: { n: 'Manchita de pintura' }, arcoiris: { n: 'Bufanda arcoíris' }, boina: { n: 'Boina de pintor' } });
+Object.assign(ACCS, { pintura: { n: 'Manchita de pintura' }, arcoiris: { n: 'Bufanda arcoíris' }, boina: { n: 'Boina de pintor' }, corazones: { n: 'Aritos de corazón' } });
+SPR.chipEmpuja = { img: 'c3_chip_empuja', fw: 41, fh: 41, q: [0, 1, 2, 1], vel: 4 };
 SPR.monocromo = { img: 'c3_monocromo', fw: 44, fh: 46, q: [0], tira: [1], feliz: [2], izq: true };
 SPR.camaleon = { img: 'c3_camaleon', fw: 14, fh: 14, q: [0], verde: [1], violeta: [2], naranja: [3], izq: true };
 ICON_IDX.push('sabana', 'canasta', 'soga');
@@ -38,11 +39,12 @@ const PUEBLO = {
   pasto:        { n: 'Pasto', color: 'verde', x: 150, y: 128, pista: 'El pasto gris parece de cemento. Era verde.' },
   panaderia:    { n: 'Panadería', color: 'rosa', x: 108, y: 112, pista: 'Don Bollo dice que su panadería era rosa, como un caramelo.' },
   casaAmarilla: { n: 'Casa de Doña Rita', color: 'amarillo', x: 26, y: 112, pista: 'Doña Rita dice que su casa era amarilla como un pollito.' },
-  casaVerde:    { n: 'Casita del fondo', color: 'verdeclaro', x: 66, y: 86, pista: 'Era verde clarito, como la menta. ¿Verde... con blanco?' },
+  casaVerde:    { n: 'Casita del fondo', color: 'verdeclaro', x: 66, y: 86, pista: 'Era verde clarito, como la menta.' },
   casaCrema:    { n: 'Casa de la colina', color: 'crema', x: 190, y: 98, pista: 'Era amarillo clarito, como la vainilla.' },
   casaLila:     { n: 'Casa lila', color: 'lila', x: 250, y: 104, pista: 'Le dicen "la casa lila". ¡Adiviná de qué color era!' },
-  casaDurazno:  { n: 'Casa de la esquina', color: 'durazno', x: 294, y: 108, pista: 'Era color durazno. Naranja clarito.' },
-  gato:         { n: 'Gato de Doña Rita', color: 'negro', x: 280, y: 152, pista: 'El gato de Doña Rita era negro. ¿Negro sale mezclando todo?' },
+  casaDurazno:  { n: 'Casa de la esquina', color: 'durazno', x: 294, y: 108, pista: 'Era color durazno, como la fruta.' },
+  gato:         { n: 'Gato de Doña Rita', color: 'negro', x: 280, y: 152, pista: 'El gato de Doña Rita era negro, negrísimo.' },
+  aljibe:       { n: 'Aljibe', color: 'marronclaro', x: 218, y: 126, pista: 'El techito del aljibe era de madera, marrón clarito.' },
 };
 const pintado = id => !!(E.f.pint && E.f.pint[id]) || F('fin3');
 const cuantosPintados = () => Object.keys(PUEBLO).filter(pintado).length;
@@ -77,10 +79,14 @@ function* pintarPueblo(id, color) {
   [0, 4, 7, 12].forEach((st, i) => tone(NOTE('E5') * Math.pow(2, st / 12), now() + i * 0.08, 0.2, 'triangle', 0.06));
   yield ESPERA(0.8);
   const frases = { cielo: '¡El cielo celeste! ¡Así sí!', sol: '¡El sol amarillo! Ya calienta un poquito.', pasto: '¡Pasto verde! Dan ganas de rodar.',
-    panaderia: '¡La panadería rosa! Huele a pan dulce.', casaAmarilla: '¡La casa de Doña Rita, amarilla!', casaVerde: '¡Verde clarito! Con 3 notas: azul, amarillo y blanco.',
-    casaCrema: '¡Amarillo clarito como la vainilla!', casaLila: '¡La casa lila! Rojo, azul y blanco.', casaDurazno: '¡Color durazno!', gato: '¡El gato negro! Con los 3: rojo, amarillo y azul.' };
+    panaderia: '¡La panadería rosa! Huele a pan dulce.', casaAmarilla: '¡La casa de Doña Rita, amarilla!', casaVerde: '¡Verde clarito como la menta!',
+    casaCrema: '¡Amarillo clarito como la vainilla!', casaLila: '¡La casa lila!', casaDurazno: '¡Color durazno!', gato: '¡El gato negro!', aljibe: '¡El aljibe de madera! ¡Ese era difícil!' };
   yield D('cata', 'riendo', frases[id]);
-  if (id === 'gato') yield D('vecina', '', '¡Mi Carbón! ¡Volvió a ser negro! ¡Miau!');
+  if (id === 'gato') {
+    yield D('vecina', '', '¡Mi Carbón! ¡Volvió a ser negro! ¡Miau!');
+    if (!E.acc.includes('corazones')) { yield D('vecina', '', 'Tomá, querida: unos aritos de corazón que eran de cuando yo era chica.'); ganarAcc('corazones'); yield PREMIO('corazones', true); }
+  }
+  if (id === 'casaAmarilla') yield D('vecina', '', '¡Mi casa amarilla! Ahora sí: si querés, llevate la sábana del tendedero.');
   if (id === 'panaderia') {
     yield D('panadero', '', '¡Mi panadería! ¡Gracias, marinera!');
     yield D('panadero', '', 'Un consejo: el río de acá al lado es tan transparente que nadie ve las piedras para cruzar...');
@@ -92,15 +98,9 @@ function* pintarPueblo(id, color) {
     yield D('caro', 'riendo', '¡Te queda hermoso! Como a una pintora de verdad.');
     ganarAcc('pintura'); yield PREMIO('pintura', true);
   }
-  if (n >= Object.keys(PUEBLO).length && !E.acc.includes('arcoiris')) {
-    yield D('vecina', '', '¡Todo el pueblo con sus colores! Tomá, querida: te tejí una bufanda con todos.');
-    ganarAcc('arcoiris'); yield PREMIO('arcoiris', true);
-  }
+  if (n >= Object.keys(PUEBLO).length) yield D('vecina', '', '¡Todo el pueblo con sus colores! ¡Sos la mejor pintora del océano!');
 }
-const objPueblo = (id, n, x, y, txt) => ({ id, n, x, y, si: () => !tiene(id) && !F('globoListo'), a: function* () {
-  yield D('cata', 'contento', txt); dar(id); yield PREMIO(id);
-} });
-
+const objPueblo = (id, n, x, y, a) => ({ id, n, x, y, si: () => !tiene(id) && !F('globoArmado'), a });
 // ---------- PRÓLOGO EN EL BARCO ----------
 ESC.acubierta = {
   fondo: 'cubierta', piso: 170, inicio: 60, musica: 'historieta',
@@ -111,6 +111,7 @@ ESC.acubierta = {
     yield ESPERA(0.5);
     yield D('caro', 'contento', '¡Miren el mapa! Los fragmentos de la brújula apuntan a la Isla Arcoíris.');
     yield D('mia', 'contento', 'Dicen que es la isla más colorida del océano. ¡Con flores de todos los colores!');
+    yield D('nico', 'riendo', '¡Y yo traje mi hornito portátil! Con él hago panqueques en cualquier lado. ¡Hasta en el aire!');
     yield D('cata', 'sorprendido', 'Pero... desde acá se ve toda gris. ¿Qué le pasó?');
     yield D('coco', 'riendo', '¡Cra! ¡Gris, gris! ¡Qué aburrido!');
     dar('mapa3'); yield PREMIO('mapa3');
@@ -147,9 +148,14 @@ ESC.apueblo = {
   cosas: [
     ...Object.keys(PUEBLO).map(id => ({ id: 'pt_' + id, n: PUEBLO[id].n, x: PUEBLO[id].x, y: PUEBLO[id].y, pinta: id,
       a: function* () { if (pintado(id)) yield D('cata', 'riendo', '¡Ya tiene su color! Qué lindo.'); else yield D('cata', 'contento', PUEBLO[id].pista); } })),
-    objPueblo('sabana', 'Sábana', 170, 128, 'Una sábana gris colgada en el tendedero. Doña Rita dice que me la puedo llevar.'),
-    objPueblo('canasta', 'Canasta', 137, 142, 'Una canasta de pan vacía. Don Bollo dice que es para mí.'),
-    objPueblo('soga', 'Soga del pozo', 218, 128, 'La soga del pozo. Está vieja, pero es fuerte. ¡Me la llevo!'),
+    objPueblo('sabana', 'Sábana', 170, 128, function* () {
+      if (!pintado('casaAmarilla')) { yield D('vecina', '', '¡Eh, esa sábana es mía! Ay, si alguien me devolviera el color de mi casa... ahí sí te la regalo.'); return; }
+      yield D('vecina', '', '¡Llevate la sábana, querida! Total, ahora la puedo teñir de mil colores.'); dar('sabana'); yield PREMIO('sabana'); }),
+    objPueblo('canasta', 'Canasta', 137, 142, function* () {
+      if (!pintado('panaderia')) { yield D('panadero', '', '¡Esa canasta es de la panadería! ¡Si mi panadería tuviera su color, te la regalaba!'); return; }
+      yield D('panadero', '', '¡Para vos, marinera! La canasta y un pancito.'); dar('canasta'); yield PREMIO('canasta'); }),
+    objPueblo('soga', 'Soga del pozo', 218, 128, function* () {
+      yield D('cata', 'contento', 'La soga está atada a un balde que quedó en el fondo del aljibe. ¡Tiro y no sube! Pesa muchísimo.'); }),
     { id: 'ventana', n: 'Ventana de Doña Rita', x: 14, y: 96, a: function* () {
         const falta = Object.keys(PUEBLO).filter(id => !pintado(id));
         if (!falta.length) { yield D('vecina', '', '¡Mi pueblo hermoso! Gracias, gracias, gracias.'); return; }
@@ -177,14 +183,14 @@ ESC.ario = {
     dibujarManchas();
   },
   cosas: [
-    { id: 'agua', n: 'Agua transparente', x: 168, y: 140, pinta: 'rio', si: () => !F('rio'), a: '¿Y si el agua tuviera color? Así se verían las piedras.' },
+    { id: 'agua', n: 'Agua transparente', x: 100, y: 130, pinta: 'rio', si: () => !F('rio'), a: '¿Y si el agua tuviera color? Así se verían las piedras.' },
     { id: 'piedras', n: 'Piedras', x: 168, y: 150, si: () => F('rio'), a: '¡Ahora se ven las piedras! Puedo cruzar saltando.' },
   ],
 };
 function* pintarRio(color) {
-  salpicar(168, 140, color); noise(now(), 0.3, 0.08, 1200); yield ESPERA(0.5);
+  salpicar(190, 135, color); noise(now(), 0.3, 0.08, 1200); yield ESPERA(0.5);
   if (color !== 'celeste') {
-    if (color === 'azul') yield D('cata', 'contento', 'Azul oscuro... tapa todo. ¡Necesito algo más clarito!');
+    if (color === 'azul') yield D('cata', 'contento', '¿Un río azul oscuro? Mmm... así tampoco se ven las piedras.');
     else yield D('cata', 'contento', `¿Un río ${nombreColor(color)}? Mmm... los ríos no son de ese color.`);
     return;
   }
@@ -208,11 +214,13 @@ function* entrarBosque() {
   go('laberinto'); yield ESPERA(1);
 }
 
-// ---------- LA TORRE: el camaleón y el portón ----------
+// ---------- LA TORRE: el camaleón escondido y el portón ----------
+// El camaleón está camuflado contra la pared: solo se le ve un ojito que parpadea. Si Cata le tira un color, aparece.
+// Cata no le entiende: Mia traduce. Después Mr. Chip empuja el portón.
+const CAM_X = 206, CAM_Y = 142;
 ESC.atorre = {
   fondo: 'torre', piso: 168, inicio: 30, musica: 'torre',
   salidas: { izq: { a: 'ario', x: 300, dir: -1 } },
-  actores: () => F('camaleonVisto') && !F('cerrojo') ? [{ id: 'camaleon', spr: camaleonDe(E.f.camColor), anim: ['verde', 'violeta', 'naranja'].includes(E.f.camColor) ? E.f.camColor : 'q', x: 206, dir: -1, y: 0 }] : [],
   entrar: function* () {
     if (!F('laberintoRecien')) return;
     setF('laberintoRecien', false);
@@ -220,6 +228,19 @@ ESC.atorre = {
     yield D('cata', 'riendo', '¡Estamos todos juntos otra vez! Y el bosque tiene sus colores.');
     yield D('caro', 'contento', 'Esta es la torre de Monocromo. ¡Qué alta!');
     yield D('chip', 'sorprendido', 'Y el portón está cerradísimo.');
+  },
+  update(dt) { if (this.huye > 0) this.huye -= dt; },
+  dibujarFondo() {
+    if (F('cerrojo')) return;
+    const im = IMG.c3_camaleon; if (!im) return;
+    const col = E.f.camColor, x = CAM_X - 7, y = CAM_Y - 7 + (this.huye > 0 ? Math.round(Math.sin(this.huye * 30)) : 0);
+    if (!col) {   // camuflado: casi invisible, cada tanto abre un ojito
+      ctx.globalAlpha = 0.16; ctx.drawImage(im, 0, 0, 14, 14, x, y, 14, 14); ctx.globalAlpha = 1;
+      if (Math.floor(T * 10) % 37 < 4) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 3, y + 4, 2, 2); ctx.fillStyle = '#28180f'; ctx.fillRect(x + 3, y + 5, 1, 1); }
+    } else {
+      const k = camaleonDe(col), S = SPR[k], fr = (S[col] || [0])[0];
+      ctx.drawImage(IMG[S.img], fr * 14, 0, 14, 14, x, y, 14, 14);
+    }
   },
   cosas: [
     { id: 'porton', n: 'Portón', x: 159, y: 118, si: () => !F('porton'), a: function* () {
@@ -229,27 +250,45 @@ ESC.atorre = {
     { id: 'rendija', n: 'Rendija', x: 186, y: 128, si: () => !F('cerrojo'), a: function* () {
         yield D('cata', 'contento', 'Por acá no paso ni un dedo. Solo entraría un animalito muy chiquito.');
       } },
-    { id: 'camaleon', act: 'camaleon', n: 'Camaleón', y: 140, pinta: 'camaleon', si: () => F('camaleonVisto') && !F('cerrojo'), a: function* () {
-        if (!E.f.camColor) yield D('camaleon', '', '(suspira) Todo gris... no tengo ganas de nada.');
-        else yield D('camaleon', '', '¡Mirá mi color! ¿Qué querés que haga?');
+    { id: 'pared', n: 'Pared', x: CAM_X, y: CAM_Y - 8, pinta: 'camaleon', si: () => !F('cerrojo'), a: function* () {
+        if (!E.f.camColor) { E.f.vioPared = (E.f.vioPared || 0) + 1; guardarAv(); yield D('cata', 'sorprendido', E.f.vioPared === 1 ? 'Una pared de piedra... ¿me pareció que se movió?' : '¡La pared parpadeó! ¡Juro que parpadeó!'); }
+        else yield D('camaleon', '', '¡Fsss! ¡Fsss, fsss, fsss!');
       } },
     { id: 'entrar', n: 'Entrar a la torre', x: 159, y: 118, si: () => F('porton'), a: function* () { yield IR('ainterior', 40); } },
   ],
 };
 function* pintarCamaleon(color) {
-  salpicar(ACT.camaleon ? ACT.camaleon.x : 206, 160, color); yield ESPERA(0.5);
-  E.f.camColor = color; guardarAv();
-  if (ACT.camaleon) { ACT.camaleon.spr = camaleonDe(color); ACT.camaleon.anim = ['verde', 'violeta', 'naranja'].includes(color) ? color : 'q'; }
-  yield D('camaleon', '', `¡Uy! ¡Soy ${nombreColor(color)}! ¡Hacía tanto que no tenía color!`);
-  yield D('mia', 'riendo', 'Está contentísimo. Dice que nos ayuda: se mete por la rendija y abre el cerrojo.');
-  if (ACT.camaleon) yield CAMINA('camaleon', 186, 30);
-  if (ACT.camaleon) ACT.camaleon.vis = false;
-  yield ESPERA(0.8); SFX.bump(); yield ESPERA(0.3); SFX.ok();
-  setF('cerrojo');
-  yield D('cata', 'riendo', '¡Clic! ¡Abrió el cerrojo desde adentro!');
-  yield D('cata', 'contento', 'Pero el portón es enorme... alguien muy fuerte tiene que levantarlo.');
+  salpicar(CAM_X, CAM_Y, color); noise(now(), 0.2, 0.07, 1500); yield ESPERA(0.5);
+  const primera = !E.f.camColor;
+  E.f.camColor = color; setF('camaleonVisto'); ESC.atorre.huye = 0.8;
+  if (primera) {
+    yield D('cata', 'sorprendido', `¡¿Qué?! ¡La pared era un camaleón! Y ahora quedó ${nombreColor(color)}.`);
+    yield D('camaleon', '', '¡Fsss! ¡Fsss, fsss! ¡Fsssss!');
+    yield D('cata', 'contento', 'Me está diciendo algo... pero no le entiendo nada.');
+  } else yield D('camaleon', '', `¡Fsss! (ahora es ${nombreColor(color)} y parece contento)`);
 }
-
+function* camaleonMia() {
+  yield LLAMA('mia');
+  if (!E.f.camColor) { yield D('mia', 'contento', 'Mmm... siento que alguien nos mira. Pero no veo a nadie.'); return; }
+  yield D('mia', 'riendo', '¡Un camaleón! A ver... (¡fsss, fsss!)');
+  yield D('mia', 'contento', 'Dice que gracias por el color: estaba muy triste de ser gris.');
+  yield D('mia', 'contento', 'Y que él se mete por la rendija y nos abre el cerrojo desde adentro.');
+  yield ESPERA(0.4); SFX.pisar(); yield ESPERA(0.8); SFX.bump(); yield ESPERA(0.3); SFX.ok();
+  setF('cerrojo');
+  yield D('cata', 'riendo', '¡Clic! ¡Abrió el cerrojo!');
+  yield D('cata', 'contento', 'Pero el portón es enorme... alguien muy fuerte tiene que empujarlo.');
+}
+function* empujarPorton() {
+  yield LLAMA('chip');
+  if (!F('cerrojo')) { yield D('chip', 'enojado', '¡Está trabado de adentro! Ni yo puedo con un cerrojo.'); return; }
+  ACT.chip.x = 130; ACT.chip.dir = 1;
+  if (IMG.c3_chip_empuja) { ACT.chip.spr = 'chipEmpuja'; ACT.chip.anim = 'q'; }
+  yield D('chip', 'enojado', '¡Uno... dos... y TRES! ¡Nnngh!');
+  for (let i = 0; i < 4; i++) { SFX.bump(); yield ESPERA(0.35); }
+  setF('porton'); ACT.chip.spr = 'chip'; ACT.chip.anim = 'q';
+  yield D('chip', 'riendo', '¡Listo! ¿Vieron estos músculos?');
+  yield D('cata', 'riendo', '¡Abrió el portón! ¡Adentro!');
+}
 // ---------- ADENTRO DE LA TORRE: el globo de Iony y Nico ----------
 const PIEZAS = ['sabana', 'canasta', 'soga'];
 ESC.ainterior = {
@@ -266,30 +305,43 @@ ESC.ainterior = {
     const im = IMG.c3_globo, x = 262, base = 168, sube = F('subiendo') ? Math.max(0, (T - (E.f.tSube || T)) * 40) : 0;
     const inf = F('globoListo') ? 1 : 0.45;
     if (im) { const h = im.height * inf; ctx.drawImage(im, x - im.width / 2, base - h - sube, im.width, h); }
-    else { ctx.fillStyle = '#9a9aa0'; ctx.beginPath(); ctx.ellipse(x, base - 40 * inf - 20 - sube, 22, 30 * inf, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b5803a'; ctx.fillRect(x - 9, base - 14 - sube, 18, 12); }
   },
   cosas: [
     { id: 'escalera', n: 'Escalera rota', x: 150, y: 96, a: ['Le faltan escalones. Ni saltando llego.', 'Para subir tendría que volar como Coco.'] },
     { id: 'globo', n: 'Globo', x: 262, y: 120, si: () => F('globoArmado'), a: function* () {
-        if (!F('globoListo')) { yield D('iony', 'contento', 'El globo está armado, pero desinflado. Necesita aire caliente... ¿quién tiene algo que dé calor?'); return; }
+        if (!F('globoListo')) { yield D('iony', 'contento', 'El globo está armado, pero chato como un panqueque. Necesita aire caliente para inflarse.'); return; }
         yield* subirGlobo();
       } },
   ],
 };
+// el plano de Iony: se ve en pantalla, con signos de pregunta en lo que falta
+function PLANO() {
+  return { t: 0, init() { SFX.ok(); }, update(dt) { this.t += dt; return this.t > 0.6 && (inp.p.a || inp.p.b); },
+    draw() {
+      panel(70, 14, 180, 152, '#f4ead2', '#8a6a40');
+      drawTextCenter('El plano de Iony', 160, 20, '#28180f');
+      ctx.strokeStyle = '#3a5aa0'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(160, 70, 34, 38, 0, 0, 7); ctx.stroke();                  // la tela
+      ctx.beginPath(); ctx.moveTo(132, 92); ctx.lineTo(148, 132); ctx.moveTo(188, 92); ctx.lineTo(172, 132); ctx.stroke();   // sogas
+      ctx.strokeRect(146, 132, 28, 18);                                                       // canasta
+      const marca = (x, y, ok) => drawText(ok ? 'ok' : '?', x, y, ok ? '#2a8a3a' : '#c0392b', 2);
+      marca(152, 58, tiene('sabana')); marca(196, 104, tiene('soga')); marca(184, 136, tiene('canasta'));
+      if (Math.floor(this.t * 2) % 2) drawText('A', 236, 152, '#8a6a40');
+    } };
+}
 function* armarGlobo() {
   yield LLAMA('iony');
   const falta = PIEZAS.filter(p => !tiene(p));
   if (falta.length) {
-    const nom = { sabana: 'una tela grande', canasta: 'algo para ir adentro, como una canasta', soga: 'algo para atarla, como una soga' };
-    yield D('iony', 'contento', '¡Ya sé! Puedo armar un globo para subir volando.');
-    yield D('iony', 'contento', 'Pero me falta ' + falta.map(f => nom[f]).join(', y ') + '.');
-    yield D('iony', 'contento', '¿No viste cosas así en el pueblo?');
+    yield D('iony', 'contento', '¡Ya sé cómo subir! Miren el plano que dibujé.');
+    yield PLANO(); setF('vioPlano');
+    yield D('iony', 'contento', 'Donde hay un signo de pregunta, me falta algo. ¿Habrá cosas así en el pueblo?');
     return;
   }
-  yield D('iony', 'riendo', '¿Una sábana, una canasta y una soga? ¡Es todo lo que necesito para un globo!');
+  yield D('iony', 'riendo', '¡Tenemos todo lo del plano! ¡A armar!');
   for (let i = 0; i < 4; i++) { SFX.pisar(); yield ESPERA(0.3); }
   PIEZAS.forEach(sacar); setF('globoArmado');
-  yield D('iony', 'riendo', '¡Listo! Ahora necesita aire caliente para inflarse.');
+  yield D('iony', 'contento', '¡Listo! Pero está chato como un panqueque. Necesita aire caliente para inflarse.');
 }
 function* inflarGlobo() {
   yield LLAMA('nico');
@@ -306,27 +358,52 @@ function* subirGlobo() {
   setF('subiendo', false);
   yield IR('aterraza', 60);
 }
-
-// ---------- LA TERRAZA: Monocromo y el arcoíris (desmezclar) ----------
+function noInfla(id) { return (function* () { yield LLAMA(id); const L = NO_INFLA[id]; yield D(id, id === 'chip' ? 'triste' : 'contento', L[Math.floor(Math.random() * L.length)]); })(); }
+function* sacarSoga() {
+  yield LLAMA('chip');
+  yield D('chip', 'riendo', '¿Un balde pesado? ¡Dejámelo a mí!');
+  ACT.chip.anim = 'levanta'; for (let i = 0; i < 3; i++) { SFX.bump(); yield ESPERA(0.35); } ACT.chip.anim = 'q';
+  yield D('chip', 'riendo', '¡Salió! Un balde lleno de agua... y una soga larguísima.');
+  dar('soga'); yield PREMIO('soga');
+}
+// los que no sirven para inflar el globo
+const NO_INFLA = {
+  chip: ['¡Yo lo inflo soplando! Ffffff... ffff... ¡uf! Ni se movió.', 'Soplé tanto que me mareé.'],
+  caro: ['Yo dibujo, no inflo. Si querés te dibujo un globo inflado.'],
+  mia: ['Los pájaros saben volar... ¡pero no inflan globos!'],
+};
+// ---------- LA TERRAZA: Monocromo y el arcoíris (desmezclar, contra reloj) ----------
 const RONDAS = [
-  { color: 'naranja', bandas: ['naranja'] }, { color: 'verde', bandas: ['verde'] }, { color: 'violeta', bandas: ['violeta'] },
-  { color: 'celeste', bandas: ['celeste'] }, { color: 'verdeclaro', bandas: ['amarillo'] }, { color: 'lila', bandas: ['rojo', 'azul'] },
+  { colores: ['naranja'], bandas: ['naranja'], tiempo: 15 }, { colores: ['verde'], bandas: ['verde'], tiempo: 15 },
+  { colores: ['violeta'], bandas: ['violeta'], tiempo: 14 }, { colores: ['celeste'], bandas: ['celeste'], tiempo: 13 },
+  { colores: ['verdeclaro'], bandas: ['amarillo'], tiempo: 12 }, { colores: ['lila'], bandas: ['azul'], tiempo: 11 },
+  { colores: ['marronclaro'], bandas: ['rojo'], tiempo: 11 }, { colores: ['rosa', 'durazno'], bandas: [], tiempo: 16 },
 ];
 const BANDAS = ['rojo', 'naranja', 'amarillo', 'verde', 'celeste', 'azul', 'violeta'];
 const rondaAct = () => E.f.ronda || 0;
+let pincel = 0;   // la barra de Monocromo (0 a 1)
 ESC.aterraza = {
-  fondo: 'terraza', piso: 170, inicio: 60, musica: () => F('fin3') ? 'fiesta' : 'jefe', sinSalida: true,
+  fondo: 'terraza', piso: 170, inicio: 60, musica: () => F('fin3') ? 'fiesta' : 'jefe',
   actores: () => [{ id: 'monocromo', x: 250, dir: -1 }],
   entrar: function* () {
+    pincel = 0;
     if (F('fin3')) return;
     if (F('duelo3')) { yield* proximaRonda(); return; }
     yield ESPERA(0.4);
     yield D('monocromo', 'enojado', '¿Quién anda ahí? ¡Esta es mi torre y estos son MIS colores!');
     yield D('cata', 'enojado', '¡Los colores son de toda la isla! ¡El pueblo está triste!');
     yield D('monocromo', 'enojado', 'Yo los quería todos para mí. Los mezclé todos juntos... ¡y mirá cómo quedé! Gris oscuro.');
-    yield D('coco', 'riendo', '¡Cra! ¡Hay que desmezclarlo! Él te tira un color, y vos tocás de qué colores está hecho.');
+    yield D('coco', 'riendo', '¡Cra! ¡Hay que desmezclarlo! Te tira un color, y vos tocás con la caracola los colores que lo forman.');
+    yield D('monocromo', 'riendo', '¡Ja! ¡Pero rápido, eh! Si cargo mi pincel antes, ¡te despinto el arcoíris!');
     setF('duelo3');
     yield* proximaRonda();
+  },
+  update(dt) {
+    if (F('fin3') || !E.f.manchas || !E.f.manchas.length || ocupado()) return;
+    const r = RONDAS[rondaAct()]; if (!r) return;
+    const antes = pincel; pincel = Math.min(1, pincel + dt / r.tiempo);
+    if (pincel > 0.7 && Math.floor(antes * r.tiempo * 2) !== Math.floor(pincel * r.tiempo * 2)) tone(pincel > 0.9 ? 1400 : 1000, now(), 0.05, 'square', 0.04);   // tic, tic
+    if (pincel >= 1) { if (modo === 'caracola') cerrarCaracola(); correr(despintar()); }
   },
   dibujarFondo() {
     const cx = 160, cy = 117, b = E.f.bandas || [];
@@ -338,53 +415,71 @@ ESC.aterraza = {
     const m = ACT.monocromo, im = IMG.c3_monocromo;
     if (m && im) {
       m.vis = false;
-      const x = Math.round(m.x - 22), y = 170 - 46, cl = F('fin3') ? 1 : 0.6 * rondaAct() / RONDAS.length;
-      const fr = E.f.manchaAct && Math.floor(T * 1.5) % 3 === 0 ? 1 : 0;
+      const x = Math.round(m.x - 22), y = 170 - 46, cl = F('fin3') ? 1 : 0.6 * (b.length / BANDAS.length);
+      const fr = pincel > 0.6 && Math.floor(T * 4) % 2 ? 1 : 0;
       ctx.globalAlpha = 1 - cl; ctx.drawImage(im, fr * 44, 0, 44, 46, x, y, 44, 46);
       ctx.globalAlpha = cl; ctx.drawImage(im, 2 * 44, 0, 44, 46, x, y, 44, 46); ctx.globalAlpha = 1;
     }
-    const r = E.f.manchaAct;
-    if (r && !F('fin3')) { ctx.fillStyle = '#28180f'; ctx.beginPath(); ctx.arc(200, 112, 13, 0, 7); ctx.fill(); ctx.fillStyle = COLORES[r]; ctx.beginPath(); ctx.arc(200, 112, 11 + Math.sin(T * 4), 0, 7); ctx.fill(); }
+    const ms = F('fin3') ? [] : (E.f.manchas || []);
+    ms.forEach((c, i) => {
+      const x = 200 - (ms.length - 1) * 14 + i * 28;
+      ctx.fillStyle = '#28180f'; ctx.beginPath(); ctx.arc(x, 112, 13, 0, 7); ctx.fill(); ctx.fillStyle = COLORES[c]; ctx.beginPath(); ctx.arc(x, 112, 11 + Math.sin(T * 4 + i), 0, 7); ctx.fill();
+    });
+    if (ms.length) {   // la barra del pincel de Monocromo
+      panel(96, 4, 128, 14, 'rgba(40,24,15,0.85)', '#ffd23f');
+      ctx.fillStyle = pincel > 0.75 ? '#e8463a' : '#8a8a90'; ctx.fillRect(100, 8, Math.round(120 * pincel), 6);
+      drawTextCenter('Pincel de Monocromo', 160, 19, '#fff', 1, '#28180f');
+    }
     dibujarManchas();
   },
   cosas: [
     { id: 'mono', act: 'monocromo', n: 'Monocromo', y: 120, a: function* () {
         if (F('fin3')) { yield D('monocromo', 'contento', '¡Los colores quedan más lindos uno al lado del otro!'); return; }
-        const r = RONDAS[rondaAct()];
-        if (r) yield D('coco', 'riendo', `¡Cra! Te tiró ${nombreColor(r.color)}. ¿De qué colores está hecho? Tocalos con la caracola (Y).`);
+        if (E.f.manchas && E.f.manchas.length) yield D('coco', 'riendo', `¡Cra! Te tiró ${E.f.manchas.map(nombreColor).join(' y ')}. ¡Desmezclalo con la caracola (Y), rápido!`);
       } },
   ],
 };
 function* proximaRonda() {
   const r = RONDAS[rondaAct()];
   if (!r) return;
-  E.f.manchaAct = r.color; E.f.fallos = 0; guardarAv();
+  E.f.manchas = r.colores.slice(); guardarAv(); pincel = 0;
   noise(now(), 0.3, 0.07, 800);
-  const fr = ['¡A ver si sabés de qué está hecho este!', '¡Ja! ¡Este es más difícil!', '¡Tomá este!', '¡Uno más!', '¡Ahora uno de TRES colores!', '¡El último! ¡No vas a poder!'];
-  yield D('monocromo', 'enojado', fr[rondaAct()] + ` (te tira una mancha ${nombreColor(r.color)})`);
+  const fr = ['¡A ver si sabés de qué está hecho este!', '¡Ja! ¡Este es más difícil!', '¡Tomá este!', '¡Uno más!', '¡Ahora uno complicado!', '¡Otro de los difíciles!', '¡Este no lo sabe NADIE!', '¡Dos juntos! ¡No vas a poder!'];
+  yield D('monocromo', 'enojado', fr[rondaAct()] + ` (te tira ${r.colores.length > 1 ? 'dos manchas' : 'una mancha'}: ${r.colores.map(nombreColor).join(' y ')})`);
+  pincel = 0;
+}
+function* despintar() {
+  pincel = 0;
+  noise(now(), 0.5, 0.1, 300);
+  const b = E.f.bandas || [];
+  if (rondaAct() > 0 && b.length) {   // se despinta la última franja: hay que recuperarla
+    const r0 = RONDAS[rondaAct() - 1];
+    E.f.bandas = b.filter(x => !r0.bandas.includes(x)); E.f.ronda = rondaAct() - 1; guardarAv();
+    yield D('monocromo', 'riendo', '¡Ja! ¡Se te acabó el tiempo! ¡Manchón gris! Se despintó una franja.');
+  } else yield D('monocromo', 'riendo', '¡Ja! ¡Muy lenta! Otra vez.');
+  yield* proximaRonda();
 }
 function* desmezclar(color) {
-  const r = RONDAS[rondaAct()];
-  if (!r) return;
-  if (color !== r.color) {
-    E.f.fallos = (E.f.fallos || 0) + 1; guardarAv();
+  const r = RONDAS[rondaAct()], ms = E.f.manchas || [];
+  if (!r || !ms.length) return;
+  if (!ms.includes(color)) {
     salpicar(200, 112, color);
     yield D('monocromo', 'riendo', `¡Ja! Eso da ${nombreColor(color)}. ¡No es lo que te tiré!`);
-    if (E.f.fallos >= 2) yield D('coco', 'riendo', `¡Cra! ${nombreColor(r.color)} se hace con: ${partesDe(r.color).join(', ')}.`);
     return;
   }
-  E.f.bandas = (E.f.bandas || []).concat(r.bandas); E.f.ronda = rondaAct() + 1; E.f.manchaAct = null; guardarAv();
+  E.f.manchas = ms.filter(c => c !== color); guardarAv();
   [0, 4, 7, 12, 16].forEach((st, i) => tone(NOTE('C5') * Math.pow(2, st / 12), now() + i * 0.08, 0.25, 'triangle', 0.07));
+  if (E.f.manchas.length) { yield D('cata', 'riendo', `¡${nombreColor(color)}, listo! ¡Falta el otro!`); return; }
+  E.f.bandas = (E.f.bandas || []).concat(r.bandas); E.f.ronda = rondaAct() + 1; pincel = 0; guardarAv();
   yield ESPERA(0.9);
-  if (ACT.monocromo) ACT.monocromo.claro = rondaAct() / RONDAS.length;
-  const bien = ['¡Lo desmezclé! ¡El naranja volvió al arcoíris!', '¡El verde volvió a su lugar!', '¡Violeta, a su franja!', '¡El celeste!', '¡Y salió el amarillo puro!', '¡El rojo y el azul! ¡Ya no le queda nada gris!'];
-  yield D('cata', 'riendo', bien[rondaAct() - 1]);
-  if (rondaAct() < RONDAS.length) { yield* proximaRonda(); return; }
+  if (rondaAct() < RONDAS.length) {
+    yield D('cata', 'riendo', r.bandas.length ? '¡Lo desmezclé! ¡Un color más volvió al arcoíris!' : '¡Los dos!');
+    yield* proximaRonda(); return;
+  }
   yield* finalCap3();
 }
 function* finalCap3() {
   setF('fin3'); fxLuz();
-  if (ACT.monocromo) ACT.monocromo.claro = 1;
   yield ESPERA(1);
   yield D('monocromo', 'contento', '¡Mirá! ¡Estoy limpito! ¡Y el arcoíris tiene todos sus colores!');
   yield D('monocromo', 'contento', 'Ahora entiendo: los colores quedan más lindos uno al lado del otro, como en el arcoíris, que todos mezclados.');
@@ -415,12 +510,12 @@ ESC.acamarote = {
 // ---------- Qué pasa cuando Cata pinta ----------
 function blancoCercano() {   // ¿hay algo gris cerca para pintar?
   if (E.cap !== 3 || !esc) return null;
-  if (E.esc === 'aterraza') return F('duelo3') && !F('fin3') ? { id: 'mono' } : null;
+  if (E.esc === 'aterraza') return F('duelo3') && !F('fin3') && E.f.manchas && E.f.manchas.length ? { id: 'mono' } : null;
+  if (E.esc === 'ario') return F('rio') ? null : { id: 'rio' };
   let mejor = null, d = 60;
   for (const c of cosasVisibles()) {
     if (!c.pinta) continue;
     if (c.pinta !== 'rio' && c.pinta !== 'camaleon' && pintado(c.pinta)) continue;
-    if (c.pinta === 'camaleon' && E.f.camColor) continue;
     const dd = Math.abs(xDe(c) - cata.x); if (dd < d) { d = dd; mejor = c; }
   }
   return mejor ? { id: mejor.pinta } : null;
@@ -443,18 +538,20 @@ const CAP3_TOCAR = (m, real) => {
 const CAP3_PISTA = () => {
   const P = [];
   if (!F('rio')) {
-    if (!pintado('cielo')) P.push({ k: 'cielo', esc: 'apueblo', p: ['¡Cra! Acercate a algo gris y tocá la caracola (Y). Cada nota es un color.', 'El cielo era celeste. Celeste es azul... pero más clarito. ¿Con qué se aclara?', 'Celeste: ballena (azul) y delfín (blanco). Abajo e izquierda.'] });
-    P.push({ k: 'rio', esc: 'ario', p: ['¡Cra! Si el agua tuviera color, se verían las piedras.', 'Pintá el río del color del cielo.', 'Celeste: ballena (abajo) y delfín (izquierda).'] });
+    if (!cuantosPintados()) P.push({ k: 'cielo', esc: 'apueblo', p: ['¡Cra! Acercate a algo gris y tocá la caracola (Y). Cada nota es un color.', '¡Cra! Probá notas y mirá qué color sale. ¡Se pueden juntar!'] });
+    P.push({ k: 'rio', esc: 'ario', p: ['¡Cra! Si el agua tuviera color, se verían las piedras.', '¡Cra! ¿De qué color son los ríos lindos? Como el cielo...'] });
   } else if (!F('laberinto')) P.push({ k: 'bosque', esc: 'ario', p: ['¡Cra! Crucemos el río por las piedras. ¡A la derecha!'] });
   else if (!F('cerrojo')) {
-    if (!F('camaleonVisto')) P.push({ k: 'cam', esc: 'atorre', p: ['¡Cra! Por esa rendija solo entra un animalito. ¿Quién de la tripulación habla con animales?', 'Llamá a Mia desde la mochila (B).'] });
-    else P.push({ k: 'cam2', esc: 'atorre', p: ['¡Cra! El camaleón está triste porque está gris. ¿Y si le das un color con la caracola?', 'Cualquier color le viene bien. ¡Elegí tu favorito!'] });
-  } else if (!F('porton')) P.push({ k: 'porton', esc: 'atorre', p: ['¡Cra! El portón pesa mucho. ¿Quién es el más fuerte?', 'Llamá a Mr. Chip al lado del portón.'] });
+    if (!E.f.camColor) P.push({ k: 'cam', esc: 'atorre', p: ['¡Cra! Esa pared al lado de la rendija es rara... ¿la viste parpadear?', '¡Cra! ¿Y si le tirás un color a esa pared?'] });
+    else P.push({ k: 'cam2', esc: 'atorre', p: ['¡Cra! El camaleón te quiere decir algo. ¿Quién de la tripulación entiende a los animales?', 'Llamá a Mia desde la mochila (B).'] });
+  } else if (!F('porton')) P.push({ k: 'porton', esc: 'atorre', p: ['¡Cra! El portón pesa una tonelada. ¿Quién es el más fuerte?'] });
   else if (!F('globoArmado')) {
     const falta = PIEZAS.filter(p => !tiene(p));
-    if (falta.length) P.push({ k: 'piezas', esc: 'ainterior', p: ['¡Cra! Iony inventa cosas. Llamala adentro de la torre.', 'Para un globo hace falta una tela, una canasta y una soga.', 'En el pueblo: la sábana del tendedero, la canasta de la panadería y la soga del pozo.'] });
-    else P.push({ k: 'iony', esc: 'ainterior', p: ['¡Cra! Ya tenés todo para el globo. Llamá a Iony adentro de la torre.'] });
-  } else if (!F('globoListo')) P.push({ k: 'nico', esc: 'ainterior', p: ['¡Cra! El globo necesita aire caliente. ¿Quién cocina?', 'Llamá a Nico: tiene un hornito.'] });
+    if (!E.f.vioPlano) P.push({ k: 'iony', esc: 'ainterior', p: ['¡Cra! Para subir hay que volar. ¿Quién de la tripulación inventa cosas?'] });
+    else if (falta.includes('soga') && !tiene('soga')) P.push({ k: 'soga', esc: 'apueblo', p: ['¡Cra! La soga del aljibe está atada a un balde pesadísimo. ¿Quién tiene fuerza?', ...(falta.length > 1 ? ['¡Cra! Los vecinos regalan cosas si les devolvés sus colores.'] : [])] });
+    else if (falta.length) P.push({ k: 'piezas', esc: 'apueblo', p: ['¡Cra! Los vecinos regalan cosas si les devolvés sus colores.', '¡Cra! Fijate en el plano de Iony qué falta.'] });
+    else P.push({ k: 'arma', esc: 'ainterior', p: ['¡Cra! Ya tenés todo lo del plano. ¡Llamá a Iony!'] });
+  } else if (!F('globoListo')) P.push({ k: 'nico', esc: 'ainterior', p: ['¡Cra! El globo necesita aire caliente. ¿Qué cosa da calor?', '¡Cra! ¿Quién de la tripulación cocina?'] });
   else if (!F('fin3')) P.push({ k: 'mono', esc: 'aterraza', p: ['¡Cra! Monocromo te tira un color. Tocá con la caracola (Y) los colores que lo forman.'] });
   return P.find(p => p.esc === E.esc) || P[0] || null;
 };
@@ -477,27 +574,17 @@ CAPS[3] = {
   COLOR_MODO: blancoCercano, PINTAR: CAP3_PINTAR, MAPA: 'c3_mapa', TOTAL: 14,
   LLAMAR: {
     mia: () => {
-      if (E.esc !== 'atorre' || F('camaleonVisto') || !F('laberinto')) return null;
-      return (function* () {
-        yield LLAMA('mia');
-        yield D('mia', 'contento', 'Shh... ¿escuchan? Hay alguien escondido contra la pared.');
-        setF('camaleonVisto'); ACT.camaleon = mkAct({ id: 'camaleon', x: 206, dir: -1 });
-        yield D('mia', 'riendo', '¡Un camaleón! Está todo gris, camuflado con la piedra.');
-        yield D('camaleon', '', '(suspira) Todo gris... no tengo ganas de nada.');
-        yield D('mia', 'contento', 'Dice que desde que no hay colores está triste. Cuando un camaleón está triste, no ayuda a nadie.');
-      })();
+      if (E.esc === 'atorre' && F('laberinto') && !F('cerrojo')) return camaleonMia();
+      if (E.esc === 'ainterior' && F('globoArmado') && !F('globoListo')) return noInfla('mia');
+      return null;
     },
     chip: () => {
-      if (E.esc !== 'atorre' || F('porton')) return null;
-      if (!F('cerrojo')) return (function* () { yield LLAMA('chip'); yield D('chip', 'enojado', '¡Está trabado de adentro! Ni yo puedo con un cerrojo.'); })();
-      return (function* () {
-        yield LLAMA('chip'); ACT.chip.anim = 'levanta';
-        yield D('chip', 'riendo', '¡Uno... dos... y TRES!');
-        for (let i = 0; i < 3; i++) { SFX.bump(); yield ESPERA(0.3); }
-        setF('porton'); ACT.chip.anim = 'q';
-        yield D('cata', 'riendo', '¡Abrió el portón! ¡Adentro!');
-      })();
+      if (E.esc === 'atorre' && F('laberinto') && !F('porton')) return empujarPorton();
+      if (E.esc === 'apueblo' && !tiene('soga') && !F('globoArmado') && Math.abs(cata.x - 218) < 60) return sacarSoga();
+      if (E.esc === 'ainterior' && F('globoArmado') && !F('globoListo')) return noInfla('chip');
+      return null;
     },
+    caro: () => E.esc === 'ainterior' && F('globoArmado') && !F('globoListo') ? noInfla('caro') : null,
     iony: () => E.esc === 'ainterior' && !F('globoArmado') ? armarGlobo() : null,
     nico: () => E.esc === 'ainterior' && F('globoArmado') && !F('globoListo') ? inflarGlobo() : null,
   },

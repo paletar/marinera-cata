@@ -2,25 +2,45 @@
 // ---------- Capítulo 3: el laberinto del bosque de los tonos, visto desde arriba ----------
 // Cata busca a los 5 de la tripulación. Cada uno está en una burbuja gris y se libera con el color de su ropa.
 // Y: la caracola "pregunta" y el más cercano contesta (más fuerte cuanto más cerca). A: liberar al que está al lado.
-const LAB = [
-  '####################',
-  '#C..#.....#...#....#',
-  '#.#.#.###.#.#.#.##.#',
-  '#.#...#1#...#...#2.#',
-  '#.#####.#####.###.##',
-  '#...3.#...#.....#..#',
-  '###.#.###.#.###.##.#',
-  '#...#...#...#4#....#',
-  '#.#####.#####.####.#',
-  '#5......#..........X',
-  '####################',
-];
+// Laberinto grande (4 pantallas): se arma siempre igual con una semilla fija.
+const LAB = (() => {
+  const CW = 19, CH = 10, Wt = CW * 2 + 1, Ht = CH * 2 + 1;
+  const g = Array.from({ length: Ht }, () => Array(Wt).fill('#'));
+  let sem = 20261212; const rnd = () => (sem = (sem * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const vis = new Set(), pila = [[0, 0]]; vis.add('0,0'); g[1][1] = '.';
+  while (pila.length) {
+    const [cx, cy] = pila[pila.length - 1];
+    const vec = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < CW && y < CH && !vis.has(x + ',' + y));
+    if (!vec.length) { pila.pop(); continue; }
+    const [nx, ny, dx, dy] = vec[Math.floor(rnd() * vec.length)];
+    g[cy * 2 + 1 + dy][cx * 2 + 1 + dx] = '.'; g[ny * 2 + 1][nx * 2 + 1] = '.'; vis.add(nx + ',' + ny); pila.push([nx, ny]);
+  }
+  for (let k = 0; k < 14; k++) {   // algunos atajos para que no sea un solo camino
+    const x = 2 + Math.floor(rnd() * (Wt - 4)), y = 1 + Math.floor(rnd() * (Ht - 2));
+    if (g[y][x] === '#' && ((g[y][x - 1] === '.' && g[y][x + 1] === '.') || (g[y - 1][x] === '.' && g[y + 1][x] === '.'))) g[y][x] = '.';
+  }
+  g[1][1] = 'C'; g[Ht - 2][Wt - 1] = 'X'; g[Ht - 2][Wt - 2] = '.';
+  // los 5 amigos en callejones sin salida, lejos de Cata y entre ellos
+  const sin = [];
+  for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wt - 1; x++) if (g[y][x] === '.') {
+    const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => g[y + dy][x + dx] !== '#').length;
+    if (n === 1 && x + y > 20) sin.push([x, y]);
+  }
+  const puestos = [];
+  for (const zona of [[0, 0.5, 0, 0.5], [0.5, 1, 0, 0.5], [0, 0.5, 0.5, 1], [0.5, 1, 0.5, 1], [0.3, 0.7, 0.25, 0.75]]) {
+    const c = sin.filter(([x, y]) => x >= zona[0] * Wt && x < zona[1] * Wt && y >= zona[2] * Ht && y < zona[3] * Ht && !puestos.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 10));
+    if (c.length) puestos.push(c[Math.floor(rnd() * c.length)]);
+  }
+  while (puestos.length < 5) { const c = sin.filter(([x, y]) => !puestos.some(([a, b]) => a === x && b === y)); puestos.push(c[Math.floor(rnd() * c.length)]); }
+  puestos.forEach(([x, y], i) => { g[y][x] = String(i + 1); });
+  return g.map(r => r.join(''));
+})();
 const AMIGOS = { 1: { id: 'mia', color: 'verde', pista: 'Mia siempre se viste del color de las hojas.' },
   2: { id: 'nico', color: 'rojo', pista: 'Nico tiene el delantal con rayas rojas.' },
   3: { id: 'chip', color: 'azul', pista: 'Mr. Chip tiene la remera de rayas azules, como el mar.' },
-  4: { id: 'caro', color: 'violeta', pista: 'Caro tiene la remera violeta. Violeta: rojo y azul.' },
+  4: { id: 'caro', color: 'violeta', pista: 'Caro tiene la remera violeta.' },
   5: { id: 'iony', color: 'amarillo', pista: 'Iony siempre anda de amarillo, como el sol.' } };
-const TL = 16, OY = 2;
+const TL = 16, OY = 0;
 const celda = (x, y) => (LAB[y] || '')[x] || '#';
 const esPared = (x, y) => celda(x, y) === '#';
 SCENES.laberinto = {
@@ -78,13 +98,15 @@ SCENES.laberinto = {
   preguntar() {
     const falta = this.amigos.filter(a => !E.f.rescatados.includes(a.id));
     tocarNota('g'); tocarNota('c', now() + 0.25);
-    if (!falta.length) { this.decir('¡Están todos! La salida está a la derecha, abajo.'); return; }
-    let m = falta[0], dm = 99;
-    for (const a of falta) { const d = Math.abs(a.x - this.cx) + Math.abs(a.y - this.cy); if (d < dm) { dm = d; m = a; } }
-    const vol = Math.max(0.03, 0.16 - dm * 0.009);
+    if (!falta.length) { this.decir('¡Están todos! La salida está abajo, a la derecha de todo.'); return; }
+    const dist = {}, cola = [[this.cx, this.cy]]; dist[this.cx + ',' + this.cy] = 0;
+    while (cola.length) { const [x, y] = cola.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (!esPared(x + dx, y + dy) && dist[k] === undefined) { dist[k] = dist[x + ',' + y] + 1; cola.push([x + dx, y + dy]); } } }
+    let m = falta[0], dm = 999;
+    for (const a of falta) { const d = dist[a.x + ',' + a.y] ?? 999; if (d < dm) { dm = d; m = a; } }
+    const vol = Math.max(0.025, 0.16 - dm * 0.004);
     tone(VOZ[m.id] || 700, now() + 0.6, 0.12, 'square', vol); tone((VOZ[m.id] || 700) * 1.25, now() + 0.75, 0.14, 'square', vol);
     this.eco = { a: m, t: 1.8, d: dm };
-    this.decir(dm <= 3 ? `¡${NOMBRES[m.id]} contesta fuerte! Está cerquita.` : dm <= 7 ? `${NOMBRES[m.id]} contesta... no muy lejos.` : `Se oye a ${NOMBRES[m.id]} lejitos...`);
+    this.decir(dm <= 6 ? `¡${NOMBRES[m.id]} contesta fuerte! Está cerquita.` : dm <= 18 ? `${NOMBRES[m.id]} contesta... no muy lejos.` : `Se oye a ${NOMBRES[m.id]} muy lejitos...`);
   },
   liberar(am, color) {
     if (color !== am.color) {
@@ -97,7 +119,12 @@ SCENES.laberinto = {
   },
   draw() {
     const lib = this.libres(), tl = IMG.c3_tiles;
-    for (let y = 0; y < LAB.length; y++) for (let x = 0; x < LAB[y].length; x++) {
+    // la cámara sigue a Cata
+    const mw = LAB[0].length * TL, mh = LAB.length * TL;
+    const camX = Math.round(Math.max(0, Math.min(mw - W, this.px - W / 2))), camY = Math.round(Math.max(0, Math.min(mh - H, this.py - H / 2)));
+    ctx.save(); ctx.translate(-camX, -camY);
+    const x0 = Math.floor(camX / TL), y0 = Math.floor(camY / TL);
+    for (let y = y0; y < Math.min(LAB.length, y0 + 13); y++) for (let x = x0; x < Math.min(LAB[0].length, x0 + 22); x++) {
       const pared = esPared(x, y), col = ((x * 7 + y * 13) % 5) < lib || F('laberinto');
       const X = x * TL, Y = y * TL + OY;
       if (tl) {
@@ -132,6 +159,14 @@ SCENES.laberinto = {
     if (this.dir < 0) { ctx.translate(cx * 2, 0); ctx.scale(-1, 1); }
     ctx.drawImage(im, fr * 16, 0, 16, 24, cx - 6, cy - 11, 12, 18); ctx.restore();
     if (IMG.coco) ctx.drawImage(IMG.coco, 0, 0, 11, 14, Math.round(this.px) + 3, Math.round(this.py) + OY - 16 + Math.round(Math.sin(this.t * 4)), 11, 14);
+    ctx.restore();
+    // la niebla gris de Monocromo: solo se ve cerquita de Cata (se va yendo cuando encuentra amigos)
+    if (!F('laberinto')) {
+      const fx = this.px - camX, fy = this.py - camY, r0 = 34 + lib * 8, r1 = 78 + lib * 12;
+      const gr = ctx.createRadialGradient(fx, fy, r0, fx, fy, r1);
+      gr.addColorStop(0, 'rgba(120,120,130,0)'); gr.addColorStop(1, `rgba(120,120,130,${0.96 - lib * 0.08})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
     // cartelito y contador
     panel(W - 96, 0, 96, 12, 'rgba(40,24,15,0.85)', '#ffd23f'); drawText(`Juntos: ${this.libres()}/5`, W - 92, 2, '#fff');
     if (this.msg) { const L = wrapLines(this.msg.txt, 38); panel(4, H - 6 - L.length * 10, W - 8, L.length * 10 + 4, 'rgba(40,24,15,0.92)', '#ffd23f'); L.forEach((l, i) => drawText(l, 8, H - 4 - L.length * 10 + i * 10, '#fff')); }

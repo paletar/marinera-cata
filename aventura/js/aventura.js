@@ -8,7 +8,7 @@
 let E = null;
 const avKey = cap => cap > 1 ? 'cata.aventura' + cap : 'cata.aventura';
 function ropaNormal(r) {   // pasa la ropa de partidas viejas al formato nuevo
-  r = Object.assign({ pan: 0, rem: 0, anteojos: false, cabeza: '', cuello: '', mejilla: '', mitones: false }, r || {});
+  r = Object.assign({ pan: 0, rem: 0, anteojos: false, cabeza: '', cuello: '', mejilla: '', mitones: false, aros: '' }, r || {});
   if (r.collar === true) r.cuello = 'collar';
   if (r.estrellita === true) r.mejilla = 'estrellita';
   delete r.collar; delete r.estrellita;
@@ -153,6 +153,7 @@ function capasAcc(pref) {
   const r = E.ropa, L = [];
   if (r.cuello) L.push(pref + r.cuello);
   if (r.mejilla) L.push(pref + r.mejilla);
+  if (r.aros) L.push(pref + r.aros);
   if (r.mitones) L.push(pref + 'mitones');
   if (r.anteojos) L.push(pref + 'anteojos');
   if (r.cabeza) L.push(pref + r.cabeza);
@@ -184,6 +185,7 @@ function ganarAcc(id) {
   if (['collar', 'bufanda', 'arcoiris'].includes(id)) r.cuello = id;
   if (['estrellita', 'escarcha', 'pintura'].includes(id)) r.mejilla = id;
   if (['mono', 'gorrito', 'orejeras', 'pompon', 'boina'].includes(id)) r.cabeza = id;
+  if (['corazones'].includes(id)) r.aros = id;
   guardarAv();
 }
 
@@ -492,11 +494,11 @@ let COLOR_MODO = null, PINTAR = null;
 const COLOR_NOTA = { c: 'rojo', g: 'amarillo', b: 'azul', d: 'blanco' };
 const COLORES = {
   rojo: '#e8463a', amarillo: '#ffd23f', azul: '#3f6fe0', blanco: '#ffffff', violeta: '#9a4fd0', verde: '#4fb04a', naranja: '#f39a2e',
-  rosa: '#f7a0c0', celeste: '#8fd4f5', crema: '#fff0a8', verdeclaro: '#a8e890', lila: '#c9a8f0', durazno: '#ffc49a', negro: '#26222e' };
-const NOMBRE_COLOR = { crema: 'amarillo clarito', verdeclaro: 'verde claro' };
+  rosa: '#f7a0c0', celeste: '#8fd4f5', crema: '#fff0a8', verdeclaro: '#a8e890', lila: '#c9a8f0', durazno: '#ffc49a', negro: '#26222e', marronclaro: '#c49a6c' };
+const NOMBRE_COLOR = { crema: 'amarillo clarito', verdeclaro: 'verde claro', marronclaro: 'marrón claro' };
 const nombreColor = c => NOMBRE_COLOR[c] || c;
 const MEZCLAS = { 'azul+rojo': 'violeta', 'amarillo+azul': 'verde', 'amarillo+rojo': 'naranja', 'blanco+rojo': 'rosa', 'azul+blanco': 'celeste',
-  'amarillo+blanco': 'crema', 'amarillo+azul+blanco': 'verdeclaro', 'azul+blanco+rojo': 'lila', 'amarillo+blanco+rojo': 'durazno', 'amarillo+azul+rojo': 'negro' };
+  'amarillo+blanco': 'crema', 'amarillo+azul+blanco': 'verdeclaro', 'azul+blanco+rojo': 'lila', 'amarillo+blanco+rojo': 'durazno', 'amarillo+azul+rojo': 'negro', 'amarillo+azul+blanco+rojo': 'marronclaro' };
 function mezclar(notas) {
   const set = [...new Set(notas.map(n => COLOR_NOTA[n]))].sort();
   return set.length === 1 ? set[0] : (MEZCLAS[set.join('+')] || null);
@@ -534,14 +536,14 @@ function updateCaracola(dt) {
 function updateCaracolaColor(dt) {
   if (car.fin) { car.fin -= dt; if (car.fin <= 0) { const c = car.mezcla, bl = car.color; cerrarCaracola(); correr(pintarCon(c, bl)); } return; }
   if (inp.p.b || inp.p.y) { cerrarCaracola(); return; }
-  for (const d of ['up', 'down', 'left', 'right']) if (inp.p[d] && car.notas.length < 3) {
+  for (const d of ['up', 'down', 'left', 'right']) if (inp.p[d] && car.notas.length < 4) {
     const k = DIR_NOTA[d]; car.notas.push(k); car.ult = k; car.tn = 0.3; car.pausa = 0; tocarNota(k);
     break;
   }
   if (car.tn) car.tn = Math.max(0, car.tn - dt);
   if (car.notas.length) car.pausa += dt;
   // después de una pausita (o con A) sale el color
-  if (car.notas.length && (car.pausa > 1.1 || inp.p.a || (car.notas.length === 3 && car.pausa > 0.5))) {
+  if (car.notas.length && (car.pausa > 1.1 || inp.p.a || (car.notas.length === 4 && car.pausa > 0.5))) {
     car.mezcla = mezclar(car.notas); car.fin = 1.3;
     [0, 4, 7].forEach((st, i) => tone(NOTE('C5') * Math.pow(2, st / 12), now() + i * 0.07, 0.25, 'triangle', 0.07));
   }
@@ -580,7 +582,7 @@ function dibujarCaracolaColor() {
     ctx.fillStyle = COLORES[car.mezcla]; ctx.beginPath(); ctx.arc(160, 130, r, 0, 7); ctx.fill();
     if (t >= 1) drawTextCenter('¡' + nombreColor(car.mezcla) + '!', 160, 146, '#fff', 1, '#28180f');
   }
-  if (!car.fin) drawTextCenter(n ? 'Otra nota, o esperá...' : 'Pintá: tocá 1, 2 o 3 notas', 160, 148, '#cfe0ff');
+  if (!car.fin) drawTextCenter(n ? 'Otra nota, o esperá...' : 'Pintá: tocá de 1 a 4 notas', 160, 148, '#cfe0ff');
   drawTextCenter('B para salir', 160, 164, '#8fa0c8');
 }
 function dibujarCaracola() {
@@ -838,9 +840,9 @@ SCENES.vestidor = {
   filas() {
     const R = [{ k: 'pan', n: 'Pañuelo', ops: PANUELOS.map(p => p[0]) }];
     R.push({ k: 'rem', n: 'Remera', ops: E.acc.includes('remeras') ? REMERAS.map(p => p[0]) : ['Celeste'], nota: E.acc.includes('remeras') ? '' : 'Hay más en el baúl' });
-    const CORTO = { mono: 'Moño', gorrito: 'Gorrito', orejeras: 'Orejeras', pompon: 'Pompón', collar: 'Collar', bufanda: 'Bufanda', estrellita: 'Estrellita', escarcha: 'Escarcha' };
+    const CORTO = { mono: 'Moño', gorrito: 'Gorrito', orejeras: 'Orejeras', pompon: 'Pompón', collar: 'Collar', bufanda: 'Bufanda', estrellita: 'Estrellita', escarcha: 'Escarcha', pintura: 'Pintura', boina: 'Boina', arcoiris: 'Arcoíris', corazones: 'Corazón' };
     if (E.acc.includes('anteojos')) R.push({ k: 'anteojos', n: 'Anteojos', ops: ['No', 'Sí'] });
-    for (const [k, n, lista] of [['mejilla', 'Cachete', ['estrellita', 'escarcha', 'pintura']], ['cabeza', 'Cabeza', ['mono', 'gorrito', 'orejeras', 'pompon', 'boina']], ['cuello', 'Cuello', ['collar', 'bufanda', 'arcoiris']]]) {
+    for (const [k, n, lista] of [['mejilla', 'Cachete', ['estrellita', 'escarcha', 'pintura']], ['cabeza', 'Cabeza', ['mono', 'gorrito', 'orejeras', 'pompon', 'boina']], ['cuello', 'Cuello', ['collar', 'bufanda', 'arcoiris']], ['aros', 'Aritos', ['corazones']]]) {
       const tiene = lista.filter(a => E.acc.includes(a));
       if (tiene.length) R.push({ k, n, ops: ['Nada'].concat(tiene.map(a => CORTO[a])), vals: [''].concat(tiene) });
     }
@@ -903,7 +905,7 @@ SCENES.vestidor = {
 
 // ---------- Título: elegir capítulo ----------
 const CAPITULOS = [{ n: 1, t: 'La Isla de Chocolate' }, { n: 2, t: 'La Isla de Helado' }, { n: 3, t: 'La Isla Arcoíris' }];
-const VERSION = 'v1.7';
+const VERSION = 'v1.8';
 SCENES.avTitulo = {
   enter() { this.t = 0; playSong('titulo'); },
   update(dt) {
